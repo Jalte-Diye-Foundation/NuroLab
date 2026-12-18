@@ -37,21 +37,23 @@ Premium medical-tech visual language for the Jalte Diye Foundation EEG wellness 
 
 ### Light theme
 
+Aligned with the Jalte Diye Foundation and Really Real Education websites.
+
 | Token | Hex | Usage |
 |-------|-----|--------|
-| Primary | `#0D9488` | CTAs, active indicators, links |
+| Primary | `#1D684C` | CTAs, active indicators, links |
 | On Primary | `#FFFFFF` | Text on primary buttons |
-| Primary Container | `#CCFBF1` | Selected chips, soft highlights |
-| On Primary Container | `#134E4A` | Text on primary container |
-| Secondary | `#6366F1` | Secondary metrics, chart accents |
+| Primary Container | `#E8F3EE` | Selected chips, soft highlights |
+| On Primary Container | `#344943` | Text on primary container |
+| Secondary | `#9B7A43` | Secondary metrics, warm accents |
 | On Secondary | `#FFFFFF` | Text on secondary |
-| Tertiary | `#F59E0B` | Warm attention (not alarm) |
-| Background | `#F8FAFC` | Screen background |
-| On Background | `#0F172A` | Primary text |
+| Tertiary | `#D62671` | Rare editorial accent |
+| Background | `#FFFFFF` | Screen background |
+| On Background | `#344943` | Primary text |
 | Surface | `#FFFFFF` | Cards, sheets |
-| On Surface | `#0F172A` | Card text |
-| Surface Variant | `#E2E8F0` | Dividers, input borders |
-| Outline | `#94A3B8` | Borders |
+| On Surface | `#344943` | Card text |
+| Surface Variant | `#F3F6F4` | Dividers, input borders |
+| Outline | `#CFD8D3` | Borders |
 | Error | `#DC2626` | Connection failures |
 
 ### Dark theme
