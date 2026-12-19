@@ -58,6 +58,10 @@ where either interval has a low denominator. Five-band entropy describes the
 distribution of power among these five bands, not time-domain signal
 irregularity. The metrics are research descriptors and do not determine
 attention, drowsiness, emotion or a diagnosis.
+The whole-recording entropy bar spans zero to ln(5) nats. Comparison band bars
+share a 0–100% scale; feature bars are scaled separately to the larger A or B
+value in each row and omitted when either value is unavailable. Feature bars
+cannot be compared across rows.
 Eye, muscle, movement and electrode artifacts can affect the measurements.
 For background, see the [NASA engagement-index study](https://ntrs.nasa.gov/citations/19970003078)
 and this [review of EEG features for drowsiness research](https://pmc.ncbi.nlm.nih.gov/articles/PMC8198610/).
@@ -94,8 +98,10 @@ two-centroid k-means groups the CLR vectors, without feature standardization or
 training labels. Group averages are arithmetic means of the original shares.
 Grouping forces a split even if it is not meaningful; labels are arbitrary and
 cannot identify experimental conditions or health states. Artifacts can drive
-the results. Identical compositions, empty clusters, and failure to converge are
-reported as errors. This is exploratory, not a validated classifier.
+the results. The group timeline displays equal-width interval assignments in
+recording order, and group band bars use a 0–100% scale. Identical compositions,
+empty clusters, and failure to converge are reported as errors. This is
+exploratory, not a validated classifier.
 
 ## Setup on Windows
 

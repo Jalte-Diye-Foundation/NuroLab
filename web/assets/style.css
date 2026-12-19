@@ -148,6 +148,20 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .comparison-table th, .comparison-table td { padding: 8px; border-bottom: 1px solid #dce5ec; text-align: left; white-space: nowrap; }
 .feature-table { margin-top: 20px; }
 .feature-table th[scope="row"] { white-space: normal; }
+.visual-track { display: block; width: 80px; height: 7px; margin-top: 5px; overflow: hidden; border-radius: 4px; background: #e5ebf0; }
+.visual-fill { display: block; height: 100%; border-radius: inherit; }
+.visual-a { background: #0064aa; }
+.visual-b { background: #c26a00; }
+.group-one { background: #7654ad; }
+.group-two { background: #14856f; }
+.entropy-fill { background: #7654ad; }
+.group-timeline { max-width: 500px; margin: 20px 0; font-size: 12px; }
+.group-timeline figcaption { font-weight: 700; }
+.group-timeline-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0; }
+.swatch { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 2px; }
+.group-timeline-strip { display: flex; height: 18px; overflow: hidden; border-radius: 4px; }
+.group-timeline-strip span { flex: 1 1 0; min-width: 0; }
+.group-timeline-axis { display: flex; justify-content: space-between; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .cluster-timeline { max-height: 320px; overflow: auto; }
 .research-note { display: flex; align-items: center; gap: 20px; margin-bottom: 60px; padding: 26px; border: 1px solid #e7dfd2; border-radius: 12px; background: #fff; }
 .research-icon { display: grid; place-items: center; flex: 0 0 37px; height: 37px; border: 1px solid #a9c6db; border-radius: 50%; font-family: Georgia, serif; font-size: 19px; }

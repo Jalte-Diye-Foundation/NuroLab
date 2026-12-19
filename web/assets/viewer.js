@@ -40,6 +40,8 @@
     const clusterSummary = document.querySelector("#cluster-summary");
     const clusterBands = document.querySelector("#cluster-bands");
     const clusterIntervals = document.querySelector("#cluster-intervals");
+    const clusterStrip = document.querySelector("#cluster-strip");
+    const clusterStripEnd = document.querySelector("#cluster-strip-end");
     const maxValues = 16000000;
     const maxChannels = 64;
     const windowSeconds = 5;
@@ -232,6 +234,17 @@
         return `${signed && value > 0 ? "+" : ""}${text}${lowDenominator ? " (low denominator)" : ""}`;
     }
 
+    function appendVisualBar(cell, fraction, color) {
+        const track = document.createElement("span");
+        track.className = "visual-track";
+        track.setAttribute("aria-hidden", "true");
+        const fill = document.createElement("span");
+        fill.className = `visual-fill ${color}`;
+        fill.style.width = `${Math.max(0, Math.min(1, fraction)) * 100}%`;
+        track.append(fill);
+        cell.append(track);
+    }
+
     function renderFeatures(body, results) {
         const values = results.map(result => derivedFeatures(result.shares));
         body.replaceChildren();
@@ -241,9 +254,17 @@
             label.scope = "row";
             label.textContent = name;
             row.append(label);
-            values.forEach(features => {
+            const comparable = values.length === 2 && values.every(features =>
+                Number.isFinite(features[index][1]) && features[index][1] >= 0);
+            const maximum = comparable ? Math.max(...values.map(features => features[index][1])) : 0;
+            values.forEach((features, group) => {
                 const cell = document.createElement("td");
                 cell.textContent = formatFeature(features[index][1], false, features[index][2]);
+                if (comparable) {
+                    appendVisualBar(cell, maximum === 0 ? 0 : features[index][1] / maximum, group === 0 ? "visual-a" : "visual-b");
+                } else if (values.length === 1 && index === 4 && Number.isFinite(value)) {
+                    appendVisualBar(cell, value / Math.log(5), "entropy-fill");
+                }
                 row.append(cell);
             });
             if (values.length === 2) {
@@ -900,8 +921,10 @@
                 label.textContent = name;
                 const first = document.createElement("td");
                 first.textContent = `${(results[0].rounded[index] / 10).toFixed(1)}%`;
+                appendVisualBar(first, results[0].rounded[index] / 1000, "visual-a");
                 const second = document.createElement("td");
                 second.textContent = `${(results[1].rounded[index] / 10).toFixed(1)}%`;
+                appendVisualBar(second, results[1].rounded[index] / 1000, "visual-b");
                 const difference = results[1].rounded[index] - results[0].rounded[index];
                 const change = document.createElement("td");
                 change.textContent = `${difference > 0 ? "+" : ""}${(difference / 10).toFixed(1)} pp`;
@@ -963,19 +986,28 @@
             const assignments = clusterCompositions(shares);
             const counts = [0, 0];
             const sums = [Array(5).fill(0), Array(5).fill(0)];
+            const strip = document.createDocumentFragment();
             clusterIntervals.replaceChildren();
             assignments.forEach((group, i) => {
                 counts[group] += 1;
                 shares[i].forEach((value, band) => { sums[group][band] += value; });
                 const row = document.createElement("tr");
-                [Number((i * size / channel.rate).toFixed(6)), Number(((i + 1) * size / channel.rate).toFixed(6)), `Group ${group + 1}`]
+                const start = Number((i * size / channel.rate).toFixed(6));
+                const end = Number(((i + 1) * size / channel.rate).toFixed(6));
+                [start, end, `Group ${group + 1}`]
                     .forEach(value => {
                         const cell = document.createElement("td");
                         cell.textContent = value;
                         row.append(cell);
                     });
                 clusterIntervals.append(row);
+                const segment = document.createElement("span");
+                segment.className = group === 0 ? "group-one" : "group-two";
+                segment.title = `${start}–${end} s: Group ${group + 1}`;
+                strip.append(segment);
             });
+            clusterStrip.replaceChildren(strip);
+            clusterStripEnd.textContent = `${Number((count * size / channel.rate).toFixed(6))} s`;
             clusterBands.replaceChildren();
             frequencyBands.forEach(([name], band) => {
                 const row = document.createElement("tr");
@@ -985,7 +1017,9 @@
                 row.append(label);
                 sums.forEach((sum, group) => {
                     const cell = document.createElement("td");
-                    cell.textContent = `${(100 * sum[band] / counts[group]).toFixed(1)}%`;
+                    const percentage = (100 * sum[band] / counts[group]).toFixed(1);
+                    cell.textContent = `${percentage}%`;
+                    appendVisualBar(cell, Number(percentage) / 100, group === 0 ? "group-one" : "group-two");
                     row.append(cell);
                 });
                 clusterBands.append(row);

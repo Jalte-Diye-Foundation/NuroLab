@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=20">
+    <link rel="stylesheet" href="web/assets/style.css?v=21">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -132,6 +132,7 @@
                                     <tbody id="analysis-features"></tbody>
                                 </table>
                             </div>
+                            <p class="viewer-help">The entropy bar spans 0 to ln(5) nats. The ratios have no fixed maximum.</p>
                             <p class="viewer-help">Features use unrounded band shares, so they may not match the rounded percentages above exactly. These ratios are studied in attention and sleep research, but cannot determine focus, drowsiness, emotion or a diagnosis for this recording. Five-band entropy describes how power is distributed across these bands, not the irregularity of the signal over time. Muscle, eye and electrode artifacts can affect every value. "Low denominator" means less than 0.1% of total band power and indicates sensitivity to noise; zero-denominator or non-finite ratios are unavailable.</p>
                         </div>
                         <div class="interval-comparison">
@@ -160,6 +161,7 @@
                             <p class="viewer-status" id="compare-status" role="status" aria-live="polite"></p>
                             <div id="compare-output" hidden>
                                 <p class="viewer-help" id="compare-summary"></p>
+                                <p class="viewer-help">Band bars use the same 0–100% scale for both intervals. Blue is A; orange is B.</p>
                                 <div class="comparison-table-wrap">
                                     <table class="comparison-table">
                                         <caption>Relative band power for each interval</caption>
@@ -167,6 +169,7 @@
                                         <tbody id="compare-bands"></tbody>
                                     </table>
                                 </div>
+                                <p class="viewer-help">Feature bars compare A and B within each row, scaled to that row's larger value; they cannot be compared between different features. Bars are omitted if either value is unavailable.</p>
                                 <div class="comparison-table-wrap">
                                     <table class="comparison-table feature-table">
                                         <caption>Derived research features</caption>
@@ -186,6 +189,7 @@
                             <p class="viewer-status" id="cluster-status" role="status" aria-live="polite"></p>
                             <div id="cluster-output" hidden>
                                 <p class="viewer-help" id="cluster-summary"></p>
+                                <p class="viewer-help">Band bars use the same 0–100% scale. Purple is group 1; teal is group 2.</p>
                                 <div class="comparison-table-wrap">
                                     <table class="comparison-table feature-table">
                                         <caption>Average relative band power per group</caption>
@@ -193,6 +197,13 @@
                                         <tbody id="cluster-bands"></tbody>
                                     </table>
                                 </div>
+                                <figure class="group-timeline">
+                                    <figcaption>Group assignments over time</figcaption>
+                                    <div class="group-timeline-legend"><span><i class="swatch group-one" aria-hidden="true"></i>Group 1</span><span><i class="swatch group-two" aria-hidden="true"></i>Group 2</span></div>
+                                    <div class="group-timeline-strip" id="cluster-strip" aria-hidden="true"></div>
+                                    <div class="group-timeline-axis"><span>0 s</span><span id="cluster-strip-end"></span></div>
+                                    <p class="viewer-help">Each equal-width segment represents one complete interval. Exact times are in the table below.</p>
+                                </figure>
                                 <div class="comparison-table-wrap cluster-timeline">
                                     <table class="comparison-table feature-table">
                                         <caption>Interval assignments</caption>
@@ -229,6 +240,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=10" defer></script>
+    <script src="web/assets/viewer.js?v=11" defer></script>
 </body>
 </html>

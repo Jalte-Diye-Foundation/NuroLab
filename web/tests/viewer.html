@@ -279,6 +279,9 @@
                 const analyzedFeatures = [...doc.querySelectorAll("#analysis-features tr")];
                 check(analyzedFeatures.length === 5 && analyzedFeatures.every((row, i) =>
                     Math.abs(parseFloat(row.cells[1].textContent) - featureReference[i]) < 0.001), "Derived features match independent unrounded reference values");
+                check(analyzedFeatures.slice(0, 4).every(row => !row.querySelector(".visual-track")) &&
+                    Math.abs(parseFloat(analyzedFeatures[4].querySelector(".visual-fill").style.width) - 100 * featureReference[4] / Math.log(5)) < 0.1,
+                    "Whole-recording entropy uses its theoretical maximum; unbounded ratios have no gauge");
                 check(doc.querySelector("#analysis-summary").textContent.includes("analyzed 0:10.0 of 0:10.2"), "Analysis reports the actual covered interval");
                 check((await compare()).includes("Invalid interval A start"), "Comparison requires explicit interval times");
                 setIntervals(["0", "4", "4", "11"]);
@@ -298,6 +301,14 @@
                     Math.abs(parseFloat(row.cells[1].textContent) - featureReference[i]) < 0.001 &&
                     Math.abs(parseFloat(row.cells[2].textContent) - featureReference[i]) < 0.001 &&
                     Math.abs(parseFloat(row.cells[3].textContent)) < 0.001), "Comparison reports both features and their changes");
+                const tracks = [...doc.querySelectorAll("#compare-bands .visual-track, #compare-features .visual-track")];
+                const trackWidth = tracks[0].getBoundingClientRect().width;
+                check(mixedBands.every(row => [1, 2].every(index =>
+                    Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - parseFloat(row.cells[index].textContent)) < 0.001)) &&
+                    mixedFeatures.every(row => [1, 2].every(index =>
+                        Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - 100) < 0.01)) &&
+                    trackWidth > 0 && tracks.every(track => Math.abs(track.getBoundingClientRect().width - trackWidth) < 0.01),
+                    "Band bars use percent scale and equal feature values use equal per-row scales");
                 selectChannel();
                 check(doc.querySelector("#analysis-output").hidden && doc.querySelector("#compare-output").hidden && !confirm.checked, "Changing channels clears results and confirmation");
                 const comparedSignal = ["Fp1"];
@@ -318,6 +329,9 @@
                     parseFloat(beta[1]) < 1 && parseFloat(beta[2]) > 99 && parseFloat(beta[3]) > 99, "Comparison detects the known alpha-to-beta change in percentage points");
                 const engagement = doc.querySelector("#compare-features tr");
                 check(engagement.cells[2].textContent.includes("low denominator") && engagement.cells[3].textContent.includes("low denominator"), "Comparison flags ratios and changes with low denominators");
+                check(parseFloat(engagement.cells[1].querySelector(".visual-fill").style.width) < 1 &&
+                    parseFloat(engagement.cells[2].querySelector(".visual-fill").style.width) === 100,
+                    "Feature bars compare unequal values within their row");
                 check(doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s") && doc.querySelector("#compare-summary").textContent.includes("B: 6–10 s"), "Comparison reports actual Welch coverage");
                 setIntervals(["0.001", "4.005", "6", "10"]);
                 check((await compare()) === "Comparison complete." && doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s"), "Comparison rounds requested times to samples");
@@ -405,7 +419,14 @@
                 const groups = [...doc.querySelectorAll("#cluster-intervals tr")].map(row => row.cells[2].textContent);
                 check(groups.length === 4 && groups[0] === groups[1] && groups[2] === groups[3] && groups[0] !== groups[2], "Clustering separates known spectral patterns");
                 check(doc.querySelector("#cluster-summary").textContent.includes("1 s at the end omitted"), "Clustering reports omitted samples");
+                const segments = [...doc.querySelectorAll("#cluster-strip span")];
+                check(segments.length === groups.length && segments.every((segment, i) =>
+                    segment.className === (groups[i] === "Group 1" ? "group-one" : "group-two")) &&
+                    doc.querySelector("#cluster-strip-end").textContent === "32 s", "Group timeline reflects interval order and analyzed duration");
                 const groupBands = [...doc.querySelectorAll("#cluster-bands tr")];
+                check(groupBands.every(row => [1, 2].every(index =>
+                    Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - parseFloat(row.cells[index].textContent)) < 0.001)),
+                    "Group band bars match displayed percentages");
                 const alphaGroups = [...groupBands[2].cells].slice(1).map(cell => parseFloat(cell.textContent));
                 const betaGroups = [...groupBands[3].cells].slice(1).map(cell => parseFloat(cell.textContent));
                 const firstGroup = Number(groups[0].slice(-1)) - 1;
