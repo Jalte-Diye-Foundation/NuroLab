@@ -138,8 +138,8 @@ h2 { margin-bottom: 0; color: #1b3a33; font-size: 30px; font-weight: 600; }
     .brand { flex-wrap: wrap; font-size: clamp(10px, 3vw, 12px); }
     .section-heading { align-items: flex-start; flex-direction: column; }
     .site-footer { align-items: flex-start; flex-direction: column-reverse; }
-    .footer-links { flex-direction: column; align-items: flex-start; gap: 0; }
-    .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+    .footer-links { flex-wrap: nowrap; gap: 16px; }
+    .footer-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
     .signal-card { padding: 20px; }
     .research-note > a { margin-left: 0; }
 }
