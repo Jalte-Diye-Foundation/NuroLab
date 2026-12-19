@@ -108,9 +108,9 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .site-footer { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 25px max(5%, calc((100% - 1320px) / 2 + 5%)); border-top: 1px solid #e7dfd2; color: #616161; font-size: 12px; }
 .footer-info { display: grid; gap: 12px; }
 .footer-description { max-width: 740px; margin: 0; color: #526473; font-size: 13px; line-height: 1.6; }
-.footer-description a, .footer-links a { border-radius: 6px; background: #e8f2f9; color: var(--brand-blue); text-decoration: none; }
-.footer-description a { padding: 2px 4px; font-weight: 600; box-decoration-break: clone; }
-.footer-description a:hover, .footer-links a:hover { background: #d3e8f6; }
+.footer-description a, .footer-links a { border: 1px solid #b9cfdf; border-radius: 6px; background: transparent; color: var(--brand-blue); text-decoration: none; }
+.footer-description a { padding: 2px 6px; font-weight: 600; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.footer-description a:hover, .footer-links a:hover { border-color: var(--brand-blue); }
 .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
 .footer-links a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
 .footer-links img { display: block; flex: 0 0 18px; object-fit: contain; }
@@ -149,7 +149,7 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
     .site-footer > a { grid-area: logo; justify-self: end; }
     .footer-logo { width: clamp(46px, 20vw, 80px); height: clamp(23px, 10vw, 40px); }
     .footer-links { grid-area: links; flex-wrap: nowrap; gap: clamp(6px, 2.5vw, 16px); }
-    .footer-links a { flex-direction: column; justify-content: center; gap: 4px; min-width: clamp(44px, 16vw, 64px); min-height: 56px; padding: 6px 3px; font-size: 12px; }
+    .footer-links a { flex-direction: column; justify-content: center; gap: 4px; min-width: clamp(44px, 16vw, 64px); min-height: 56px; padding: 6px clamp(4px, 1.8vw, 8px); font-size: 12px; }
 }
 @media (max-width: 480px) {
     .brand { flex-wrap: wrap; font-size: clamp(10px, 3vw, 12px); }
