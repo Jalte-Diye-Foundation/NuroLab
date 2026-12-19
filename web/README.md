@@ -21,20 +21,23 @@ visible value ranges and units are shown. The first channel is displayed by
 default; the signal-channel selector can show another channel or all channels.
 This display choice does not change the channel chosen for analysis. On CSV
 rate changes, the display selection is retained; opening a new file resets it
-to the first channel. EDF/BDF channels retain their own
+to the first channel. Drag or swipe a trace horizontally to pan only that
+trace; vertical touch scrolling remains available. Panning pauses playback.
+The position slider and Play button re-align all traces to the shared position.
+Each trace shows its own visible time or sample range, and the pink position
+marker is shown when the shared position is within that range. EDF/BDF channels retain their own
 sampling rates and physical units; annotation channels are omitted.
 Discontinuous EDF+/BDF+ is not supported.
 
-For a tutorial, choose **Load sample EDF** or download the sample from the
-viewer card. It is an original, mathematically generated 32-second,
+For a tutorial, download the sample from the viewer card and upload it using
+the normal file chooser. It is an original, mathematically generated 32-second,
 two-channel signal sampled at 256 Hz, not a person's recording or real EEG.
 The first and second halves use different synthetic frequency mixtures to
 demonstrate interval comparison and grouping. The sample is fetched from this
 site; user-selected files are still read locally and never uploaded. Usage
 permission for this sample is in `assets/nurolab-synthetic-demo-license.txt`.
 To try the comparison, select Synthetic Fp1 and compare 0–16 seconds with
-16–32 seconds. Serve the page over HTTP(S) to load the sample; browsers may
-block fetching it when opening the page directly as a `file:` URL.
+16–32 seconds.
 
 CSV files must be comma-separated, with a header and at least two numeric
 sample rows. Each signal column is a channel. A trailing empty header caused
@@ -103,7 +106,8 @@ recording conditions, emotions, or medical conditions.
 
 For interval comparison, choose "Select A on graph" or "Select B on graph"
 and click two endpoints on any trace, or drag across a trace in either
-direction. Playback pauses during selection. The position slider can move
+direction. Selection mode takes precedence over panning. Playback pauses during
+selection. The position slider can move
 between clicks to select across visible windows. Graph selections require a
 known sampling rate, are shown on all traces, and populate the editable time
 fields; canceling an unfinished selection restores the previous times. The

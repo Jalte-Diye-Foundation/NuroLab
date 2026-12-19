@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=28">
+    <link rel="stylesheet" href="web/assets/style.css?v=29">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -30,7 +30,7 @@
     </header>
 
     <main id="main">
-        <div class="notice"><strong>Prototype only.</strong> Accounts and device connections are not available. You can view and analyze recordings locally in your browser. The signal preview below is illustrative, not a live EEG recording.</div>
+        <div class="notice"><strong>Beta prototype.</strong> Accounts and device connections are not available. You can view and analyze recordings locally in your browser. The signal preview below is illustrative, not a live EEG recording.</div>
 
         <section class="hero" id="overview">
             <div class="hero-copy">
@@ -87,10 +87,10 @@
                     </div>
                     <input id="recording-file" type="file" accept=".edf,.bdf,.csv" aria-label="Recording file" hidden>
                     <div class="sample-actions">
-                        <button class="button button-outline" id="load-sample" type="button">Load sample EDF</button>
                         <a class="text-link" href="web/assets/nurolab-synthetic-demo.edf" download>Download sample EDF</a>
                     </div>
-                    <p class="card-caption">The sample is a synthetic tutorial signal downloaded from this site, not a real EEG or a person's data. Try comparing 0–16 s with 16–32 s on Synthetic Fp1. <a href="web/assets/nurolab-synthetic-demo-license.txt">Sample usage terms</a></p>
+                    <p class="card-caption">The sample is a synthetic tutorial signal, not a real EEG or a person's data. Try comparing 0–16 s with 16–32 s on Synthetic Fp1.</p>
+                    <div class="sample-terms"><button class="terms-trigger" type="button" aria-expanded="false" aria-describedby="sample-terms-text">Sample usage terms</button><span class="terms-popup" id="sample-terms-text" role="tooltip">You may use, copy, modify, and redistribute this sample for any purpose, with or without attribution. It is provided as-is, without warranty. It is not real EEG and is not suitable for diagnosis, clinical use, or evaluating medical devices.</span></div>
                     <p class="card-caption">Sample rate applies to CSV; EDF/BDF files provide their own. Recorded playback and research-only analysis; no device connection.</p>
                 </article>
             </div>
@@ -116,6 +116,7 @@
                     </div>
                     <p class="viewer-help" id="viewer-explanation">Each channel is automatically scaled to the visible window. Not for diagnosis.</p>
                     <p class="viewer-help" id="viewer-window"></p>
+                    <p class="viewer-help">Drag or swipe a signal horizontally to move only that trace; playback pauses. Play and the position slider re-align all traces. The pink line marks the shared position when it is in view.</p>
                     <div class="viewer-analysis-controls viewer-channel-controls">
                         <label for="viewer-channel-select">Signal channel</label>
                         <select id="viewer-channel-select" aria-controls="viewer-channels" aria-describedby="viewer-channel-help"></select>
@@ -240,7 +241,7 @@
 
         <section class="research-note" aria-labelledby="research-title">
             <div class="research-icon" aria-hidden="true">i</div>
-            <div><p class="eyebrow">IMPORTANT TO KNOW</p><h2 id="research-title">Research, not diagnosis.</h2><p>Nurolab is a research initiative, not a clinically validated diagnostic tool or a substitute for professional care. EEG alone cannot diagnose mental health conditions.</p></div>
+            <div class="research-copy"><p class="eyebrow">IMPORTANT TO KNOW</p><h2 id="research-title">Research, not diagnosis.</h2><p>Nurolab is a beta research prototype, not a clinically validated diagnostic tool or a substitute for professional care. EEG alone cannot diagnose mental health conditions.</p><p class="research-fine-print">Results are exploratory and may be inaccurate or affected by noise, artifacts, recording conditions, or user input. Do not use them to diagnose, treat, or make health decisions; consult a qualified health professional. The software is provided as-is without guarantees of accuracy or fitness for a particular purpose. User-selected files are processed in the browser, but device and browser security remain the user's responsibility.</p></div>
             <a class="text-link" href="https://github.com/Jalte-Diye-Foundation/NuroLab">Explore the research <span aria-hidden="true">&nearr;</span></a>
         </section>
     </main>
@@ -257,6 +258,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=16" defer></script>
+    <script src="web/assets/viewer.js?v=17" defer></script>
 </body>
 </html>

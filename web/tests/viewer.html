@@ -33,22 +33,6 @@
                     observer.observe(status, { childList: true });
                 });
             }
-            function waitForSample() {
-                return new Promise((resolve, reject) => {
-                    const timeout = setTimeout(() => {
-                        observer.disconnect();
-                        reject(new Error("Timed out loading the sample"));
-                    }, 5000);
-                    const observer = new MutationObserver(() => {
-                        if (status.textContent.startsWith("Recording ready") || status.textContent.startsWith("Unable to open recording")) {
-                            clearTimeout(timeout);
-                            observer.disconnect();
-                            resolve(status.textContent);
-                        }
-                    });
-                    observer.observe(status, { childList: true });
-                });
-            }
             async function open(name, data) {
                 const changed = waitForRecording();
                 const transfer = new DataTransfer();
@@ -133,11 +117,11 @@
                 select.value = value;
                 select.dispatchEvent(new Event("change", { bubbles: true }));
             }
-            function pointer(canvas, type, fraction) {
+            function pointer(canvas, type, fraction, pointerType = "mouse", verticalOffset = 0) {
                 const rect = canvas.getBoundingClientRect();
                 canvas.dispatchEvent(new frame.contentWindow.PointerEvent(type, {
-                    bubbles: true, pointerId: 1, isPrimary: true, button: 0,
-                    clientX: rect.left + rect.width * fraction, clientY: rect.top + rect.height / 2,
+                    bubbles: true, pointerId: 1, isPrimary: true, button: 0, pointerType,
+                    clientX: rect.left + rect.width * fraction, clientY: rect.top + rect.height / 2 + verticalOffset,
                 }));
             }
             function clickTrace(canvas, fraction) {
@@ -184,26 +168,29 @@
                 check(chooserOpened, "Upload button opens the file chooser");
                 input.dispatchEvent(new Event("change", { bubbles: true }));
                 check(viewer.hidden, "Viewer remains hidden when no file is selected");
-                const sampleButton = doc.querySelector("#load-sample");
                 const sampleLink = doc.querySelector('a[download][href$="nurolab-synthetic-demo.edf"]');
-                check(sampleButton && sampleLink && doc.querySelector("#data").textContent.includes("not a real EEG"), "Synthetic tutorial sample is labeled and downloadable");
-                const originalFetch = frame.contentWindow.fetch;
-                frame.contentWindow.fetch = async () => ({ ok: false, status: 404 });
-                const sampleError = waitForSample();
-                sampleButton.click();
-                check((await sampleError).includes("HTTP 404") && doc.querySelector("#viewer-content").hidden, "Sample download failures are reported");
-                let finishSample;
-                frame.contentWindow.fetch = () => new Promise(resolve => { finishSample = resolve; });
-                sampleButton.click();
-                await open("race.csv", "Fp1\n1\n2\n");
-                finishSample({ ok: true, arrayBuffer: async () => edf().buffer });
-                await new Promise(resolve => setTimeout(resolve, 0));
-                check(doc.querySelector("#viewer-meta").textContent.includes("race.csv"), "A newer upload supersedes a pending sample download");
-                frame.contentWindow.fetch = originalFetch;
+                check(!doc.querySelector("#load-sample") && sampleLink && doc.querySelector("#data").textContent.includes("not a real EEG"), "Synthetic tutorial sample is labeled and downloadable without a load button");
+                const terms = doc.querySelector(".terms-trigger");
+                const termsText = doc.querySelector("#sample-terms-text");
+                terms.focus();
+                terms.click();
+                check(terms.getAttribute("aria-expanded") === "true" &&
+                    frame.contentWindow.getComputedStyle(termsText).visibility === "visible" &&
+                    termsText.textContent.includes("redistribute"),
+                    "Sample terms open on the same page");
+                terms.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+                check(terms.getAttribute("aria-expanded") === "false" &&
+                    frame.contentWindow.getComputedStyle(termsText).visibility === "hidden" &&
+                    doc.activeElement === terms, "Escape hides sample terms without losing focus");
+                terms.click();
+                terms.click();
+                check(frame.contentWindow.getComputedStyle(termsText).visibility === "hidden",
+                    "Sample terms can be toggled closed while focused");
+                terms.blur();
                 if (frame.contentWindow.location.protocol === "http:" || frame.contentWindow.location.protocol === "https:") {
-                    const sampleLoaded = waitForSample();
-                    sampleButton.click();
-                    check((await sampleLoaded).startsWith("Recording ready") &&
+                    const sample = await frame.contentWindow.fetch(sampleLink.href);
+                    check(sample.ok, "Synthetic sample can be downloaded");
+                    check((await open("nurolab-synthetic-demo.edf", await sample.arrayBuffer())).startsWith("Recording ready") &&
                         doc.querySelector("#viewer-meta").textContent.includes("nurolab-synthetic-demo.edf") &&
                         doc.querySelector("#viewer-meta").textContent.includes("0:32.0") &&
                         doc.querySelectorAll(".viewer-channel").length === 2 &&
@@ -219,6 +206,28 @@
                     check((await cluster()) === "Grouping complete." &&
                         doc.querySelectorAll("#cluster-intervals tr").length === 8,
                         "The sample supports interval grouping");
+                    showChannel("all");
+                    const sampleRows = [...doc.querySelectorAll(".viewer-channel")];
+                    const traces = sampleRows.map(row => row.querySelector("canvas"));
+                    traces.forEach(canvas => { canvas.setPointerCapture = () => {}; });
+                    const windowText = index => sampleRows[index].querySelector(".viewer-channel-info div:last-child").textContent;
+                    const linked = windowText(1);
+                    pointer(traces[0], "pointerdown", 0.8);
+                    pointer(traces[0], "pointermove", 0.2);
+                    pointer(traces[0], "pointerup", 0.2);
+                    check(windowText(0).includes("0:03.0") && windowText(1) === linked &&
+                        doc.querySelector("#viewer-position").value === "0", "Mouse drag pans only its own trace");
+                    pointer(traces[1], "pointerdown", 0.8, "touch");
+                    pointer(traces[1], "pointermove", 0.4, "touch");
+                    pointer(traces[1], "pointerup", 0.4, "touch");
+                    check(windowText(1).includes("0:02.0") && windowText(0).includes("0:03.0") &&
+                        frame.contentWindow.getComputedStyle(traces[1]).touchAction.includes("pan-y"),
+                        "Horizontal touch pans one trace while allowing vertical page scrolling");
+                    const beforeVertical = windowText(1);
+                    pointer(traces[1], "pointerdown", 0.5, "touch");
+                    pointer(traces[1], "pointermove", 0.51, "touch", 30);
+                    pointer(traces[1], "pointercancel", 0.51, "touch", 30);
+                    check(windowText(1) === beforeVertical, "Vertical touch movement does not pan the trace");
                     showChannel("1");
                     check(doc.querySelector("#analysis-channel").value === "0" &&
                         doc.querySelector("#analysis-confirm").checked && !doc.querySelector("#cluster-output").hidden &&
@@ -229,9 +238,32 @@
                     doc.querySelector("#select-interval-a").click();
                     clickTrace(secondTrace, 0.1);
                     clickTrace(secondTrace, 0.9);
-                    check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
-                        Math.abs(Number(doc.querySelector("#interval-a-end").value) - 4.5) < 0.001,
-                        "Graph selection works on the chosen visible channel");
+                    check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 2.5) < 0.001 &&
+                        Math.abs(Number(doc.querySelector("#interval-a-end").value) - 6.5) < 0.001,
+                        "Graph selection uses the panned channel's own time range");
+                    showChannel("all");
+                    doc.querySelector("#viewer-position").value = "12";
+                    doc.querySelector("#viewer-position").dispatchEvent(new Event("input", { bubbles: true }));
+                    check(windowText(0) === windowText(1) && windowText(0).includes("0:09.5"),
+                        "The shared slider re-aligns all traces");
+                    pointer(traces[0], "pointerdown", 0.8);
+                    pointer(traces[0], "pointermove", 0.2);
+                    pointer(traces[0], "pointerup", 0.2);
+                    doc.querySelector("#viewer-play").click();
+                    await new Promise(resolve => setTimeout(resolve, 60));
+                    doc.querySelector("#viewer-play").click();
+                    check(windowText(0) === windowText(1), "Playing re-aligns all traces");
+                    doc.querySelector("#viewer-play").click();
+                    pointer(traces[0], "pointerdown", 0.8);
+                    pointer(traces[0], "pointermove", -100);
+                    pointer(traces[0], "pointerup", -100);
+                    check(doc.querySelector("#viewer-play").textContent === "Play" &&
+                        windowText(0).includes("0:32.0") && windowText(0) !== windowText(1),
+                        "Dragging pauses playback and clamps the trace to the recording end");
+                    pointer(traces[0], "pointerdown", 0.2);
+                    pointer(traces[0], "pointermove", 100);
+                    pointer(traces[0], "pointerup", 100);
+                    check(windowText(0).includes("0:00.0"), "Dragging clamps the trace to the recording start");
                 } else {
                     checks.push("SKIP Hosted sample integration requires HTTP");
                 }
@@ -254,12 +286,14 @@
                 const view = frame.contentWindow;
                 const originalFrame = view.requestAnimationFrame;
                 const originalCancel = view.cancelAnimationFrame;
-                let timestamp = 0;
+                let timestamp = view.performance.now();
+                let frameCount = 0;
                 const frames = new Promise(resolve => {
                     view.requestAnimationFrame = callback => view.setTimeout(() => {
                         timestamp += 100;
                         callback(timestamp);
-                        if (timestamp >= 200) resolve();
+                        frameCount += 1;
+                        if (frameCount >= 2) resolve();
                     }, 0);
                     view.cancelAnimationFrame = id => view.clearTimeout(id);
                 });

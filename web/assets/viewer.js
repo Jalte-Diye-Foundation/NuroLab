@@ -3,7 +3,8 @@
 
     const fileInput = document.querySelector("#recording-file");
     const chooseButton = document.querySelector("#choose-recording");
-    const sampleButton = document.querySelector("#load-sample");
+    const termsTrigger = document.querySelector(".terms-trigger");
+    const sampleTerms = document.querySelector(".sample-terms");
     const viewer = document.querySelector("#recording-viewer");
     const rateInput = document.querySelector("#csv-rate");
     const status = document.querySelector("#viewer-status");
@@ -70,6 +71,7 @@
     let selectionOriginal = null;
     let selectionDrag = null;
     let selectionFrame = 0;
+    let panDrag = null;
 
     function resetAnalysis() {
         analysisRun += 1;
@@ -518,13 +520,25 @@
         return `${minutes}:${(seconds - minutes * 60).toFixed(1).padStart(4, "0")}`;
     }
 
-    function visibleWindow() {
+    function visibleWindow(channel) {
         const size = recording.sampleOnly ? 256 : windowSeconds;
-        const start = Math.min(Math.max(0, position - size / 2), Math.max(0, recording.duration - size));
+        const desired = channel && channel.windowStart !== null ? channel.windowStart : position - size / 2;
+        const start = Math.min(Math.max(0, desired), Math.max(0, recording.duration - size));
         return { start, end: Math.min(recording.duration, start + size) };
     }
 
+    function cancelPan() {
+        if (panDrag) panDrag.channel.canvas.classList.remove("panning");
+        panDrag = null;
+    }
+
+    function alignChannels() {
+        cancelPan();
+        recording.channels.forEach(channel => { channel.windowStart = null; });
+    }
+
     function setSelectionGroup(group) {
+        cancelPan();
         if (selectionGroup !== null && selectionAnchor !== null) {
             intervalInputs[selectionGroup * 2].value = selectionOriginal[0];
             intervalInputs[selectionGroup * 2 + 1].value = selectionOriginal[1];
@@ -582,19 +596,23 @@
 
     function draw() {
         if (!recording) return;
-        const { start, end } = visibleWindow();
-        const span = end - start;
+        const linkedWindow = visibleWindow();
         const positionText = recording.sampleOnly
             ? `Sample ${Math.floor(position) + 1} of ${recording.duration}`
             : `${formatTime(position)} / ${formatTime(recording.duration)}`;
         timeOutput.textContent = positionText;
         windowOutput.textContent = recording.sampleOnly
-            ? `Visible window: samples ${Math.floor(start) + 1}–${Math.ceil(end)} · Pink line: selected sample`
-            : `Visible window: ${formatTime(start)} to ${formatTime(end)} · Pink line: playback position`;
+            ? `Linked window: samples ${Math.floor(linkedWindow.start) + 1}–${Math.ceil(linkedWindow.end)}`
+            : `Linked window: ${formatTime(linkedWindow.start)} to ${formatTime(linkedWindow.end)}`;
         positionInput.value = String(position);
         positionInput.setAttribute("aria-valuetext", positionText);
         recording.channels.forEach(channel => {
             if (channel.row.hidden) return;
+            const { start, end } = visibleWindow(channel);
+            const span = end - start;
+            channel.windowLabel.textContent = recording.sampleOnly
+                ? `Visible: samples ${Math.floor(start) + 1}–${Math.ceil(end)}`
+                : `Visible: ${formatTime(start)} to ${formatTime(end)}`;
             const canvas = channel.canvas;
             const width = Math.max(1, Math.round(canvas.clientWidth));
             const height = 85;
@@ -696,15 +714,8 @@
         content.hidden = true;
         channelContainer.replaceChildren();
         status.classList.remove("error");
-        status.textContent = file ? "Reading recording locally..." : "Loading synthetic sample from this website...";
+        status.textContent = "Reading recording locally...";
         try {
-            if (!file) {
-                const response = await fetch("web/assets/nurolab-synthetic-demo.edf");
-                if (!response.ok) throw new Error(`Could not download the synthetic sample (HTTP ${response.status}).`);
-                const sample = await response.arrayBuffer();
-                if (currentLoad !== loadId) return;
-                file = new File([sample], "nurolab-synthetic-demo.edf", { type: "application/octet-stream" });
-            }
             const extension = file.name.split(".").pop().toLowerCase();
             if (!["csv", "edf", "bdf"].includes(extension)) throw new Error("Choose an EDF, BDF, or CSV file.");
             if (file.size > (extension === "csv" ? 20 : 128) * 1024 * 1024) throw new Error("The file exceeds the supported size limit.");
@@ -740,6 +751,7 @@
                 const row = document.createElement("div");
                 row.className = "viewer-channel";
                 channel.row = row;
+                channel.windowStart = null;
                 const info = document.createElement("div");
                 info.className = "viewer-channel-info";
                 const label = document.createElement("strong");
@@ -747,24 +759,51 @@
                 const rateLabel = document.createElement("div");
                 rateLabel.textContent = recording.sampleOnly ? "Sample order" : `${Number(channel.rate.toPrecision(6))} Hz`;
                 channel.scaleLabel = document.createElement("div");
+                channel.windowLabel = document.createElement("div");
                 channel.canvas = document.createElement("canvas");
                 channel.canvas.setAttribute("aria-label", `${channel.label} recorded signal`);
                 channel.canvas.addEventListener("pointerdown", event => {
-                    if (selectionGroup === null || !event.isPrimary || event.button !== 0) return;
+                    if (!event.isPrimary || event.button !== 0) return;
+                    if (selectionGroup === null) {
+                        const bounds = visibleWindow(channel);
+                        panDrag = { channel, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+                            start: bounds.start, span: bounds.end - bounds.start, width: channel.canvas.getBoundingClientRect().width, moved: false };
+                        if (event.pointerType === "mouse") event.preventDefault();
+                        channel.canvas.setPointerCapture(event.pointerId);
+                        return;
+                    }
                     event.preventDefault();
                     pause();
-                    const bounds = visibleWindow();
+                    const bounds = visibleWindow(channel);
                     const time = selectionTime(channel.canvas, event.clientX, bounds);
                     selectionDrag = { pointerId: event.pointerId, bounds, start: time, current: time, x: event.clientX, moved: false };
                     channel.canvas.setPointerCapture(event.pointerId);
                 });
                 channel.canvas.addEventListener("pointermove", event => {
+                    if (panDrag && panDrag.channel === channel && panDrag.pointerId === event.pointerId) {
+                        const dx = event.clientX - panDrag.x;
+                        const dy = event.clientY - panDrag.y;
+                        if (!panDrag.moved && (Math.abs(dx) < 4 || (event.pointerType === "touch" && Math.abs(dy) >= Math.abs(dx)))) return;
+                        if (!panDrag.moved) {
+                            pause();
+                            panDrag.moved = true;
+                            channel.canvas.classList.add("panning");
+                        }
+                        channel.windowStart = Math.max(0, Math.min(recording.duration - panDrag.span,
+                            panDrag.start - dx / panDrag.width * panDrag.span));
+                        draw();
+                        return;
+                    }
                     if (!selectionDrag || selectionDrag.pointerId !== event.pointerId) return;
                     selectionDrag.current = selectionTime(channel.canvas, event.clientX, selectionDrag.bounds);
                     if (Math.abs(event.clientX - selectionDrag.x) >= 4) selectionDrag.moved = true;
                     if (!selectionFrame) selectionFrame = requestAnimationFrame(() => { selectionFrame = 0; draw(); });
                 });
                 channel.canvas.addEventListener("pointerup", event => {
+                    if (panDrag && panDrag.channel === channel && panDrag.pointerId === event.pointerId) {
+                        cancelPan();
+                        return;
+                    }
                     if (!selectionDrag || selectionDrag.pointerId !== event.pointerId) return;
                     const drag = selectionDrag;
                     selectionDrag = null;
@@ -798,6 +837,10 @@
                     draw();
                 });
                 const cancelDrag = event => {
+                    if (panDrag && panDrag.channel === channel && panDrag.pointerId === event.pointerId) {
+                        cancelPan();
+                        return;
+                    }
                     if (!selectionDrag || selectionDrag.pointerId !== event.pointerId) return;
                     selectionDrag = null;
                     selectionStatus.textContent = "Drag canceled. Click two endpoints or drag again.";
@@ -805,7 +848,7 @@
                 };
                 channel.canvas.addEventListener("pointercancel", cancelDrag);
                 channel.canvas.addEventListener("lostpointercapture", cancelDrag);
-                info.append(label, rateLabel, channel.scaleLabel);
+                info.append(label, rateLabel, channel.scaleLabel, channel.windowLabel);
                 row.append(info, channel.canvas);
                 channelContainer.append(row);
             });
@@ -837,11 +880,23 @@
         viewer.scrollIntoView({ block: "start" });
         loadRecording(selectedFile);
     });
-    sampleButton.addEventListener("click", () => {
-        selectedFile = null;
-        viewer.hidden = false;
-        viewer.scrollIntoView({ block: "start" });
-        loadRecording(null);
+    termsTrigger.addEventListener("click", () => {
+        const open = termsTrigger.getAttribute("aria-expanded") !== "true";
+        termsTrigger.setAttribute("aria-expanded", String(open));
+        sampleTerms.classList.toggle("terms-dismissed", !open);
+    });
+    document.addEventListener("click", event => {
+        if (!sampleTerms.contains(event.target)) termsTrigger.setAttribute("aria-expanded", "false");
+    });
+    termsTrigger.addEventListener("focus", () => sampleTerms.classList.remove("terms-dismissed"));
+    sampleTerms.addEventListener("pointerleave", () => {
+        if (!sampleTerms.contains(document.activeElement)) sampleTerms.classList.remove("terms-dismissed");
+    });
+    termsTrigger.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            termsTrigger.setAttribute("aria-expanded", "false");
+            sampleTerms.classList.add("terms-dismissed");
+        }
     });
     rateInput.addEventListener("change", () => {
         if (selectedFile && selectedFile.name.toLowerCase().endsWith(".csv")) loadRecording(selectedFile, true);
@@ -849,6 +904,7 @@
 
     viewerChannel.addEventListener("change", () => {
         if (!recording) return;
+        cancelPan();
         if (selectionDrag) {
             selectionDrag = null;
             selectionStatus.textContent = "Drag canceled. Click two endpoints or drag again.";
@@ -1129,6 +1185,7 @@
         if (playing) {
             pause();
         } else {
+            alignChannels();
             if (position >= recording.duration) position = 0;
             playing = true;
             previousFrame = 0;
@@ -1138,6 +1195,7 @@
     });
     positionInput.addEventListener("input", () => {
         position = Number(positionInput.value);
+        alignChannels();
         previousFrame = 0;
         draw();
     });
