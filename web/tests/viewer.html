@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Recording viewer tests</title></head>
+<body>
+    <h1>Recording viewer tests</h1>
+    <pre id="results">Running...</pre>
+    <iframe src="../../index.html" title="Viewer under test"></iframe>
+    <script>
+        const results = document.querySelector("#results");
+        const frame = document.querySelector("iframe");
+        frame.addEventListener("load", async () => {
+            const doc = frame.contentDocument;
+            const status = doc.querySelector("#viewer-status");
+            const input = doc.querySelector("#recording-file");
+            const checks = [];
+            function check(condition, message) {
+                if (!condition) throw new Error(message);
+                checks.push(`PASS ${message}`);
+            }
+            function waitForRecording() {
+                return new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out reading the file"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (status.textContent !== "Reading recording locally...") {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(status.textContent);
+                        }
+                    });
+                    observer.observe(status, { childList: true });
+                });
+            }
+            async function open(name, data) {
+                const changed = waitForRecording();
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([data], name));
+                input.files = transfer.files;
+                input.dispatchEvent(new Event("change", { bubbles: true }));
+                return changed;
+            }
+            function analyze() {
+                return new Promise((resolve, reject) => {
+                    const output = doc.querySelector("#analysis-status");
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out analyzing the file"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (output.textContent && output.textContent !== "Analyzing locally...") {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(output.textContent);
+                        }
+                    });
+                    observer.observe(output, { childList: true });
+                    doc.querySelector("#analysis-button").click();
+                });
+            }
+            function compare() {
+                return new Promise((resolve, reject) => {
+                    const output = doc.querySelector("#compare-status");
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out comparing intervals"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (output.textContent && output.textContent !== "Comparing locally...") {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(output.textContent);
+                        }
+                    });
+                    observer.observe(output, { childList: true });
+                    doc.querySelector("#compare-button").click();
+                });
+            }
+            function waitForCluster() {
+                return new Promise((resolve, reject) => {
+                    const output = doc.querySelector("#cluster-status");
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out grouping intervals"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (output.textContent && !output.textContent.startsWith("Grouping locally...") && !output.textContent.startsWith("Updating groups...")) {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(output.textContent);
+                        }
+                    });
+                    observer.observe(output, { childList: true });
+                });
+            }
+            function cluster() {
+                const result = waitForCluster();
+                doc.querySelector("#cluster-button").click();
+                return result;
+            }
+            function setIntervals(values) {
+                ["a-start", "a-end", "b-start", "b-end"].forEach((id, index) => {
+                    const field = doc.querySelector(`#interval-${id}`);
+                    field.value = values[index];
+                    field.dispatchEvent(new Event("input", { bubbles: true }));
+                });
+            }
+            function setClusterDuration(value) {
+                const field = doc.querySelector("#cluster-duration");
+                field.value = value;
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            function selectChannel() {
+                const select = doc.querySelector("#analysis-channel");
+                select.value = "0";
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            function showChannel(value) {
+                const select = doc.querySelector("#viewer-channel-select");
+                select.value = value;
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            function pointer(canvas, type, fraction, pointerType = "mouse", verticalOffset = 0) {
+                const rect = canvas.getBoundingClientRect();
+                canvas.dispatchEvent(new frame.contentWindow.PointerEvent(type, {
+                    bubbles: true, pointerId: 1, isPrimary: true, button: 0, pointerType,
+                    clientX: rect.left + rect.width * fraction, clientY: rect.top + rect.height / 2 + verticalOffset,
+                }));
+            }
+            function clickTrace(canvas, fraction) {
+                pointer(canvas, "pointerdown", fraction);
+                pointer(canvas, "pointerup", fraction);
+            }
+            function edf() {
+                const pad = (value, length) => String(value).padEnd(length, " ");
+                let header = pad("0", 8) + pad("", 80) + pad("", 80) + pad("", 8) + pad("", 8) +
+                    pad(768, 8) + pad("", 44) + pad(2, 8) + pad(1, 8) + pad(2, 4);
+                const fields = [
+                    [["Fp1", "Cz"], 16], [["", ""], 80], [["uV", "uV"], 8],
+                    [["-100", "-100"], 8], [["100", "100"], 8],
+                    [["-100", "-100"], 8], [["100", "100"], 8],
+                    [["", ""], 80], [["2", "1"], 8], [["", ""], 32],
+                ];
+                for (const [values, width] of fields) for (const value of values) header += pad(value, width);
+                const bytes = new Uint8Array(header.length + 12);
+                for (let i = 0; i < header.length; i += 1) bytes[i] = header.charCodeAt(i);
+                const view = new DataView(bytes.buffer);
+                [0, 50, -50, 100, -100, 25].forEach((value, i) => view.setInt16(header.length + i * 2, value, true));
+                return bytes;
+            }
+            function bdf() {
+                const edfBytes = edf();
+                const bytes = new Uint8Array(768 + 18);
+                bytes.set(edfBytes.subarray(0, 768));
+                bytes.set([255, 66, 73, 79, 83, 69, 77, 73]);
+                [0, 50, -50, 100, -100, 25].forEach((value, i) => {
+                    bytes[768 + i * 3] = value & 255;
+                    bytes[769 + i * 3] = (value >> 8) & 255;
+                    bytes[770 + i * 3] = (value >> 16) & 255;
+                });
+                return bytes;
+            }
+            try {
+                const logos = [...doc.querySelectorAll(".brand-mark, .footer-logo")];
+                check(logos.length === 2 && logos.every(logo => logo.complete && logo.naturalWidth > 0 &&
+                    logo.getAttribute("src") === "web/assets/nurolab-wordmark.png" &&
+                    frame.contentWindow.getComputedStyle(logo).objectFit === "contain"),
+                    "Header and footer display the complete Nurolab wordmark");
+                const originalTheme = doc.documentElement.dataset.theme;
+                for (const theme of ["light", "dark"]) {
+                    doc.documentElement.dataset.theme = theme;
+                    check(logos.every(logo => frame.contentWindow.getComputedStyle(logo).backgroundColor === "rgba(0, 0, 0, 0)"),
+                        `Logo backgrounds are transparent in ${theme} theme`);
+                    check(logos.every(logo => frame.contentWindow.getComputedStyle(logo).filter === "none"),
+                        `Logos use the ${theme} theme colors`);
+                }
+                doc.documentElement.dataset.theme = originalTheme;
+                const viewer = doc.querySelector("#recording-viewer");
+                check(viewer.hidden, "Viewer is hidden before a file is selected");
+                let chooserOpened = false;
+                const originalClick = input.click;
+                input.click = () => { chooserOpened = true; };
+                doc.querySelector("#choose-recording").click();
+                input.click = originalClick;
+                check(chooserOpened, "Upload button opens the file chooser");
+                input.dispatchEvent(new Event("change", { bubbles: true }));
+                check(viewer.hidden, "Viewer remains hidden when no file is selected");
+                const sampleLink = doc.querySelector('a[download][href$="nurolab-synthetic-demo.edf"]');
+                check(!doc.querySelector("#load-sample") && sampleLink && doc.querySelector("#data").textContent.includes("not a real EEG"), "Synthetic tutorial sample is labeled and downloadable without a load button");
+                const terms = doc.querySelector(".terms-trigger");
+                const termsText = doc.querySelector("#sample-terms-text");
+                terms.focus();
+                terms.click();
+                check(terms.getAttribute("aria-expanded") === "true" &&
+                    frame.contentWindow.getComputedStyle(termsText).visibility === "visible" &&
+                    termsText.textContent.includes("redistribute"),
+                    "Sample terms open on the same page");
+                terms.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+                check(terms.getAttribute("aria-expanded") === "false" &&
+                    frame.contentWindow.getComputedStyle(termsText).visibility === "hidden" &&
+                    doc.activeElement === terms, "Escape hides sample terms without losing focus");
+                terms.click();
+                terms.click();
+                check(frame.contentWindow.getComputedStyle(termsText).visibility === "hidden",
+                    "Sample terms can be toggled closed while focused");
+                terms.blur();
+                if (frame.contentWindow.location.protocol === "http:" || frame.contentWindow.location.protocol === "https:") {
+                    const sample = await frame.contentWindow.fetch(sampleLink.href);
+                    check(sample.ok, "Synthetic sample can be downloaded");
+                    check((await open("nurolab-synthetic-demo.edf", await sample.arrayBuffer())).startsWith("Recording ready") &&
+                        doc.querySelector("#viewer-meta").textContent.includes("nurolab-synthetic-demo.edf") &&
+                        doc.querySelector("#viewer-meta").textContent.includes("0:32.0") &&
+                        doc.querySelectorAll(".viewer-channel").length === 2 &&
+                        doc.querySelector(".viewer-channel-info").textContent.includes("256 Hz"),
+                        "The hosted synthetic EDF loads with its expected channels and rate");
+                    check(doc.querySelector("#cluster-duration-slider").disabled,
+                        "Duration slider waits for a selected channel");
+                    selectChannel();
+                    const unconfirmedUpdate = waitForCluster();
+                    const sampleSlider = doc.querySelector("#cluster-duration-slider");
+                    sampleSlider.value = "5";
+                    sampleSlider.dispatchEvent(new Event("input", { bubbles: true }));
+                    check((await unconfirmedUpdate).includes("Confirm") && doc.querySelector("#cluster-output").hidden,
+                        "Automatic grouping requires raw EEG confirmation");
+                    setClusterDuration("4");
+                    doc.querySelector("#analysis-confirm").click();
+                    check((await analyze()) === "Analysis complete.", "The synthetic sample can be analyzed");
+                    setIntervals(["0", "16", "16", "32"]);
+                    check((await compare()) === "Comparison complete." &&
+                        parseFloat(doc.querySelectorAll("#compare-bands tr")[2].cells[3].textContent) < -20,
+                        "The sample demonstrates the expected change between halves");
+                    check((await cluster()) === "Grouping complete." &&
+                        doc.querySelectorAll("#cluster-intervals tr").length === 8,
+                        "The sample supports interval grouping");
+                    showChannel("all");
+                    const sampleRows = [...doc.querySelectorAll(".viewer-channel")];
+                    const traces = sampleRows.map(row => row.querySelector("canvas"));
+                    traces.forEach(canvas => { canvas.setPointerCapture = () => {}; });
+                    const windowText = index => sampleRows[index].querySelector(".viewer-channel-info div:last-child").textContent;
+                    const linked = windowText(1);
+                    pointer(traces[0], "pointerdown", 0.8);
+                    pointer(traces[0], "pointermove", 0.2);
+                    pointer(traces[0], "pointerup", 0.2);
+                    check(windowText(0).includes("0:03.0") && windowText(1) === linked &&
+                        doc.querySelector("#viewer-position").value === "0", "Mouse drag pans only its own trace");
+                    pointer(traces[1], "pointerdown", 0.8, "touch");
+                    pointer(traces[1], "pointermove", 0.4, "touch");
+                    pointer(traces[1], "pointerup", 0.4, "touch");
+                    check(windowText(1).includes("0:02.0") && windowText(0).includes("0:03.0") &&
+                        frame.contentWindow.getComputedStyle(traces[1]).touchAction.includes("pan-y"),
+                        "Horizontal touch pans one trace while allowing vertical page scrolling");
+                    const beforeVertical = windowText(1);
+                    pointer(traces[1], "pointerdown", 0.5, "touch");
+                    pointer(traces[1], "pointermove", 0.51, "touch", 30);
+                    pointer(traces[1], "pointercancel", 0.51, "touch", 30);
+                    check(windowText(1) === beforeVertical, "Vertical touch movement does not pan the trace");
+                    showChannel("1");
+                    check(doc.querySelector("#analysis-channel").value === "0" &&
+                        doc.querySelector("#analysis-confirm").checked && !doc.querySelector("#cluster-output").hidden &&
+                        !doc.querySelectorAll(".viewer-channel")[1].hidden,
+                        "Changing the displayed channel leaves analysis and results unchanged");
+                    const secondTrace = doc.querySelectorAll("#viewer-channels canvas")[1];
+                    secondTrace.setPointerCapture = () => {};
+                    doc.querySelector("#select-interval-a").click();
+                    clickTrace(secondTrace, 0.1);
+                    clickTrace(secondTrace, 0.9);
+                    check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 2.5) < 0.001 &&
+                        Math.abs(Number(doc.querySelector("#interval-a-end").value) - 6.5) < 0.001,
+                        "Graph selection uses the panned channel's own time range");
+                    showChannel("all");
+                    doc.querySelector("#viewer-position").value = "12";
+                    doc.querySelector("#viewer-position").dispatchEvent(new Event("input", { bubbles: true }));
+                    check(windowText(0) === windowText(1) && windowText(0).includes("0:09.5"),
+                        "The shared slider re-aligns all traces");
+                    pointer(traces[0], "pointerdown", 0.8);
+                    pointer(traces[0], "pointermove", 0.2);
+                    pointer(traces[0], "pointerup", 0.2);
+                    doc.querySelector("#viewer-play").click();
+                    await new Promise(resolve => setTimeout(resolve, 60));
+                    doc.querySelector("#viewer-play").click();
+                    check(windowText(0) === windowText(1), "Playing re-aligns all traces");
+                    doc.querySelector("#viewer-play").click();
+                    pointer(traces[0], "pointerdown", 0.8);
+                    pointer(traces[0], "pointermove", -100);
+                    pointer(traces[0], "pointerup", -100);
+                    check(doc.querySelector("#viewer-play").textContent === "Play" &&
+                        windowText(0).includes("0:32.0") && windowText(0) !== windowText(1),
+                        "Dragging pauses playback and clamps the trace to the recording end");
+                    pointer(traces[0], "pointerdown", 0.2);
+                    pointer(traces[0], "pointermove", 100);
+                    pointer(traces[0], "pointerup", 100);
+                    check(windowText(0).includes("0:00.0"), "Dragging clamps the trace to the recording start");
+                } else {
+                    checks.push("SKIP Hosted sample integration requires HTTP");
+                }
+                check((await open("bad.edf", "bad")).includes("incomplete") && !viewer.hidden, "Viewer shows errors after selecting an invalid file");
+                check((await open("timed.csv", "time,Fp1,Cz\n0,1,-1\n0.5,2,-2\n1,3,-3\n")).startsWith("Recording ready"), "CSV with time loads");
+                check(!viewer.hidden, "Viewer is visible after a recording loads");
+                check(doc.querySelectorAll(".viewer-channel").length === 2, "CSV creates one trace per channel");
+                check(doc.querySelector(".viewer-channel-info").textContent.includes("2 Hz"), "CSV time determines sampling rate");
+                const signalRows = [...doc.querySelectorAll(".viewer-channel")];
+                check(doc.querySelector("#viewer-channel-select").value === "0" && !signalRows[0].hidden &&
+                    signalRows[1].hidden && frame.contentWindow.getComputedStyle(signalRows[1]).display === "none",
+                    "Only the first signal is visible by default");
+                showChannel("1");
+                check(signalRows[0].hidden && !signalRows[1].hidden &&
+                    signalRows[1].querySelector(".viewer-channel-info").textContent.includes("-3 to -1"),
+                    "Selecting another channel displays and draws its signal");
+                showChannel("all");
+                check(signalRows.every(row => !row.hidden && frame.contentWindow.getComputedStyle(row).display !== "none"),
+                    "All signals are shown only when requested");
+                check(doc.querySelector("#viewer-channels").getBoundingClientRect().bottom <=
+                    doc.querySelector(".viewer-analysis").getBoundingClientRect().top &&
+                    doc.querySelector("#selection-help").textContent.includes("trace above"),
+                    "Signal traces appear above the band-power section and selection instructions match");
+                const view = frame.contentWindow;
+                const originalFrame = view.requestAnimationFrame;
+                const originalCancel = view.cancelAnimationFrame;
+                let timestamp = view.performance.now();
+                let frameCount = 0;
+                const frames = new Promise(resolve => {
+                    view.requestAnimationFrame = callback => view.setTimeout(() => {
+                        timestamp += 100;
+                        callback(timestamp);
+                        frameCount += 1;
+                        if (frameCount >= 2) resolve();
+                    }, 0);
+                    view.cancelAnimationFrame = id => view.clearTimeout(id);
+                });
+                doc.querySelector("#viewer-play").click();
+                await frames;
+                doc.querySelector("#viewer-play").click();
+                view.requestAnimationFrame = originalFrame;
+                view.cancelAnimationFrame = originalCancel;
+                check(Number(doc.querySelector("#viewer-position").value) > 0, "Playback advances");
+                const position = doc.querySelector("#viewer-position");
+                position.value = "1";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector("#viewer-time").textContent.startsWith("0:01.0"), "Seeking updates the timeline");
+                check((await open("irregular.csv", "time,Fp1\n0,1\n1,2\n3,3\n")).startsWith("Recording ready"), "Irregular timestamps can be viewed by sample");
+                check(doc.querySelector("#viewer-play").disabled && doc.querySelector("#viewer-warning").textContent.includes("timestamps"), "Irregular timing is reported and not used");
+                const rows = ["Time,MV1"];
+                for (let i = 0; i <= 300; i += 1) {
+                    if (i === 150) rows.push("Time,MV1");
+                    rows.push(`${i < 150 ? i : i - 150},${i}`);
+                }
+                check((await open("repeated.csv", rows.join("\n"))).startsWith("Recording ready"), "Repeated headers and backwards times load");
+                check(doc.querySelector("#viewer-meta").textContent.includes("301 samples") && doc.querySelector("#viewer-warning").textContent.includes("Skipped 1"), "Repeated headers are counted without adding samples");
+                position.value = "300";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector(".viewer-channel-info").textContent.includes("45 to 300"), "Backwards timestamps do not reorder samples");
+                const override = waitForRecording();
+                doc.querySelector("#csv-rate").value = "2";
+                doc.querySelector("#csv-rate").dispatchEvent(new Event("change", { bubbles: true }));
+                await override;
+                check(!doc.querySelector("#viewer-play").disabled && doc.querySelector("#viewer-warning").textContent.includes("entered 2 Hz"), "Manual rate is explicitly identified when timestamps are ignored");
+                doc.querySelector("#csv-rate").value = "";
+                check((await open("missing.csv", "Fp1,Cz,\n1,2\n3,4,\n")).startsWith("Recording ready"), "CSV accepts an empty trailing header");
+                check(doc.querySelectorAll(".viewer-channel").length === 2, "Trailing empty column does not create a channel");
+                check(doc.querySelector("#viewer-time").textContent === "Sample 1 of 2", "CSV without timing displays sample numbers");
+                check(doc.querySelector("#viewer-play").disabled, "Timed playback is disabled when the rate is unknown");
+                position.value = "1";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector("#viewer-time").textContent === "Sample 2 of 2", "Sample navigation uses row numbers");
+                showChannel("all");
+                const reloaded = waitForRecording();
+                doc.querySelector("#csv-rate").value = "2";
+                doc.querySelector("#csv-rate").dispatchEvent(new Event("change", { bubbles: true }));
+                check((await reloaded).startsWith("Recording ready"), "Changing the CSV rate reloads the selected file");
+                check(!doc.querySelector("#viewer-play").disabled && doc.querySelector("#viewer-time").textContent.includes("0:01.0"), "Sampling rate enables a timed timeline");
+                check(doc.querySelector("#viewer-channel-select").value === "all" &&
+                    [...doc.querySelectorAll(".viewer-channel")].every(row => !row.hidden),
+                    "Changing the CSV rate retains the visible channel selection");
+                check((await open("unlabeled.csv", "Fp1,\n1,8\n2,9\n")).includes("wrong number of columns"), "Data beneath an empty header is not discarded");
+                check((await open("test.edf", edf())).startsWith("Recording ready"), "EDF loads");
+                check(doc.querySelector("#viewer-channel-select").value === "0" &&
+                    doc.querySelectorAll(".viewer-channel")[1].hidden,
+                    "A newly opened recording resets to its first channel");
+                showChannel("all");
+                const channels = [...doc.querySelectorAll(".viewer-channel-info")].map(element => element.textContent);
+                check(channels[0].includes("2 Hz") && channels[0].includes("-100 to 100 uV"), "EDF decodes calibrated samples");
+                check(channels[1].includes("1 Hz") && channels[1].includes("-50 to 25 uV"), "EDF preserves per-channel rates");
+                check((await open("test.bdf", bdf())).startsWith("Recording ready"), "BDF loads");
+                check(doc.querySelector(".viewer-channel-info").textContent.includes("-100 to 100 uV"), "BDF decodes signed 24-bit samples");
+                const discontinuous = edf();
+                discontinuous.set(new TextEncoder().encode("EDF+D"), 192);
+                check((await open("discontinuous.edf", discontinuous)).includes("Discontinuous"), "Discontinuous EDF is rejected");
+                check((await open("bad.edf", "bad")).includes("incomplete"), "Truncated EDF is rejected");
+                const rateInput = doc.querySelector("#csv-rate");
+                const confirm = doc.querySelector("#analysis-confirm");
+                rateInput.value = "";
+                await open("unknown.csv", "Fp1\n1\n2\n");
+                check((await analyze()).includes("sampling rate"), "Analysis requires a known sampling rate");
+                check((await compare()).includes("sampling rate"), "Comparison requires a known sampling rate");
+                check((await cluster()).includes("sampling rate"), "Grouping requires a known sampling rate");
+                doc.querySelector("#select-interval-a").click();
+                check(doc.querySelector("#selection-status").textContent.includes("sampling rate") &&
+                    doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false", "Graph selection requires a known sampling rate");
+                rateInput.value = "80";
+                await open("slow.csv", `Fp1\n${Array(400).fill("1").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                check((await analyze()).includes("greater than 90"), "Analysis rejects insufficient sample rates");
+                check((await compare()).includes("greater than 90"), "Comparison rejects insufficient sample rates");
+                check((await cluster()).includes("greater than 90"), "Grouping rejects insufficient sample rates");
+                rateInput.value = "250";
+                await open("short.csv", `Fp1\n${Array(750).fill("1").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                check((await analyze()).includes("four seconds"), "Analysis rejects short recordings");
+                await open("constant.csv", `Fp1\n${Array(1000).fill("3.14").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                check((await analyze()).includes("No usable power"), "Analysis rejects constant data");
+                setIntervals(["0", "4", "0", "4"]);
+                check((await compare()).includes("No usable power") && doc.querySelector("#compare-output").hidden, "Comparison rejects an interval without usable power");
+                const samples = ["Fp1"];
+                for (let i = 0; i < 2550; i += 1) {
+                    const t = i / 250;
+                    samples.push(String(Math.sin(2 * Math.PI * 10 * t) + 0.7 * Math.cos(2 * Math.PI * 6 * t) +
+                        0.4 * Math.sin(2 * Math.PI * 22 * t) + 0.23 * Math.cos(2 * Math.PI * 38 * t) + 0.3 * Math.sin(2 * Math.PI * 2 * t)));
+                }
+                await open("mixed.csv", samples.join("\n"));
+                check((await analyze()).includes("Select a raw EEG channel"), "Analysis requires an explicit channel");
+                check((await compare()).includes("Select a raw EEG channel"), "Comparison requires an explicit channel");
+                check((await cluster()).includes("Select a raw EEG channel"), "Grouping requires an explicit channel");
+                selectChannel();
+                check((await analyze()).includes("Confirm"), "Analysis requires confirmation of raw uniform EEG");
+                check((await cluster()).includes("Confirm"), "Grouping requires raw EEG confirmation");
+                confirm.click();
+                check((await cluster()).includes("four complete"), "Grouping requires four complete intervals");
+                check((await analyze()) === "Analysis complete.", "Band analysis completes");
+                const percentages = [...doc.querySelectorAll("#analysis-bands .band > span:last-child")]
+                    .map(element => Number.parseFloat(element.textContent));
+                const scipyReference = [5.0198, 27.33, 55.7756, 8.9241, 2.9505];
+                check(percentages.length === 5 && percentages.every((value, i) => Math.abs(value - scipyReference[i]) < 0.11), "Mixed-frequency percentages match SciPy Welch");
+                check(Math.abs(percentages.reduce((a, b) => a + b, 0) - 100) < 1e-8, "Band percentages total 100%");
+                const pie = doc.querySelector("#analysis-pie");
+                const pieMatchesBands = () => {
+                    const rows = [...doc.querySelectorAll("#analysis-bands .band")];
+                    const slices = [...pie.style.backgroundImage.matchAll(/var\(--band-(\w+)\) ([\d.]+)% ([\d.]+)%/g)];
+                    let start = 0;
+                    return slices.length === rows.length && rows.every((row, i) => {
+                        const name = row.firstElementChild.textContent;
+                        const value = parseFloat(row.lastElementChild.textContent);
+                        const slice = slices[i];
+                        const matches = slice[1] === name.toLowerCase() &&
+                            Math.abs(Number(slice[2]) - start) < 0.001 &&
+                            Math.abs(Number(slice[3]) - start - value) < 0.001 &&
+                            pie.getAttribute("aria-label").includes(`${name} ${value.toFixed(1)}%`) &&
+                            frame.contentWindow.getComputedStyle(pie).backgroundImage.includes(
+                                frame.contentWindow.getComputedStyle(row.querySelector(".fill")).backgroundColor);
+                        start += value;
+                        return matches;
+                    }) && Math.abs(start - 100) < 0.001;
+                };
+                check(pieMatchesBands(), "Pie slices, colors and accessible labels match the displayed band percentages");
+                for (const width of [320, 375, 768, 1200]) {
+                    frame.style.width = `${width}px`;
+                    const bounds = pie.getBoundingClientRect();
+                    const bars = doc.querySelector("#analysis-bands").getBoundingClientRect();
+                    const layout = doc.querySelector(".analysis-band-layout").getBoundingClientRect();
+                    const centered = Math.abs((bounds.left + bounds.right) / 2 - (layout.left + layout.right) / 2) < 1;
+                    check(Math.abs(bounds.height - bars.height) < 1 && Math.abs(bounds.width - bounds.height) < 1 &&
+                        (width <= 600 ? centered : Math.abs(bounds.top - bars.top) < 1) &&
+                        bounds.left >= 0 && bounds.right <= width &&
+                        doc.querySelector("#analysis-output").scrollWidth <= doc.querySelector("#analysis-output").clientWidth,
+                        `Band composition pie matches bar height and aligns at ${width}px`);
+                }
+                frame.style.width = "";
+                const featureReference = [0.107383, 3.062494, 0.478192, 2.040820, 1.149934];
+                const analyzedFeatures = [...doc.querySelectorAll("#analysis-features tr")];
+                check(analyzedFeatures.length === 5 && analyzedFeatures.every((row, i) =>
+                    Math.abs(parseFloat(row.cells[1].textContent) - featureReference[i]) < 0.001), "Derived features match independent unrounded reference values");
+                check(analyzedFeatures.slice(0, 4).every(row => !row.querySelector(".visual-track")) &&
+                    Math.abs(parseFloat(analyzedFeatures[4].querySelector(".visual-fill").style.width) - 100 * featureReference[4] / Math.log(5)) < 0.1,
+                    "Whole-recording entropy uses its theoretical maximum; unbounded ratios have no gauge");
+                check(doc.querySelector("#analysis-summary").textContent.includes("analyzed 0:10.0 of 0:10.2"), "Analysis reports the actual covered interval");
+                check((await compare()).includes("Invalid interval A start"), "Comparison requires explicit interval times");
+                setIntervals(["0", "4", "4", "11"]);
+                check((await compare()).includes("within"), "Comparison rejects intervals beyond the recording");
+                setIntervals(["0", "3", "4", "8"]);
+                check((await compare()).includes("four seconds"), "Comparison rejects short intervals");
+                setIntervals(["4", "0", "4", "8"]);
+                check((await compare()).includes("end after its start"), "Comparison rejects reversed intervals");
+                setIntervals(["0", "4", "4", "8"]);
+                check((await compare()) === "Comparison complete.", "Comparison accepts two valid intervals");
+                const mixedBands = [...doc.querySelectorAll("#compare-bands tr")];
+                check(mixedBands.every((row, i) => Math.abs(parseFloat(row.cells[1].textContent) - scipyReference[i]) < 0.11 &&
+                    Math.abs(parseFloat(row.cells[2].textContent) - scipyReference[i]) < 0.11 &&
+                    Math.abs(parseFloat(row.cells[3].textContent)) <= 0.1), "Each interval matches the SciPy Welch reference");
+                const mixedFeatures = [...doc.querySelectorAll("#compare-features tr")];
+                check(mixedFeatures.length === 5 && mixedFeatures.every((row, i) =>
+                    Math.abs(parseFloat(row.cells[1].textContent) - featureReference[i]) < 0.001 &&
+                    Math.abs(parseFloat(row.cells[2].textContent) - featureReference[i]) < 0.001 &&
+                    Math.abs(parseFloat(row.cells[3].textContent)) < 0.001), "Comparison reports both features and their changes");
+                const tracks = [...doc.querySelectorAll("#compare-bands .visual-track, #compare-features .visual-track")];
+                const trackWidth = tracks[0].getBoundingClientRect().width;
+                check(mixedBands.every(row => [1, 2].every(index =>
+                    Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - parseFloat(row.cells[index].textContent)) < 0.001)) &&
+                    mixedFeatures.every(row => [1, 2].every(index =>
+                        Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - 100) < 0.01)) &&
+                    trackWidth > 0 && tracks.every(track => Math.abs(track.getBoundingClientRect().width - trackWidth) < 0.01),
+                    "Band bars use percent scale and equal feature values use equal per-row scales");
+                check(mixedBands.every(row => row.cells[3].querySelector(".difference-track") &&
+                    !row.cells[3].querySelector(".difference-fill")) &&
+                    doc.querySelector("#compare-difference-scale").textContent.includes("0.0"), "Zero band differences show a neutral center");
+                const smallSignal = ["Fp1"];
+                for (const amplitude of [1, 1.005]) {
+                    for (let i = 0; i < 1000; i += 1) {
+                        const t = i / 250;
+                        smallSignal.push(0.3 * Math.sin(2 * Math.PI * 2 * t) + 0.7 * Math.sin(2 * Math.PI * 6 * t) +
+                            amplitude * Math.sin(2 * Math.PI * 10 * t) + 0.4 * Math.sin(2 * Math.PI * 22 * t) +
+                            0.23 * Math.sin(2 * Math.PI * 38 * t));
+                    }
+                }
+                await open("small-differences.csv", smallSignal.join("\n"));
+                selectChannel();
+                confirm.click();
+                setIntervals(["0", "4", "4", "8"]);
+                check((await compare()) === "Comparison complete.", "Small-difference comparison completes");
+                const smallRows = [...doc.querySelectorAll("#compare-bands tr")];
+                const smallMaximum = Math.max(...smallRows.map(row => Math.abs(parseFloat(row.cells[3].textContent))));
+                check(smallMaximum > 0 && smallMaximum < 1 &&
+                    doc.querySelector("#compare-difference-scale").textContent.includes(`±${smallMaximum.toFixed(1)}`) &&
+                    smallRows.some(row => row.cells[3].querySelector(".difference-fill") &&
+                        Math.abs(parseFloat(row.cells[3].querySelector(".difference-fill").style.width) - 50) < 0.001),
+                    "Sub-one-point differences use the full adaptive scale and display it");
+                const tinyFeature = [...doc.querySelectorAll("#compare-features .difference-fill")]
+                    .find(fill => parseFloat(fill.style.width) < 3.75);
+                check(tinyFeature && frame.contentWindow.getComputedStyle(tinyFeature).minWidth === "3px",
+                    "Very small nonzero feature differences have a visible minimum marker");
+                selectChannel();
+                check(doc.querySelector("#analysis-output").hidden && doc.querySelector("#compare-output").hidden && !confirm.checked, "Changing channels clears results and confirmation");
+                const comparedSignal = ["Fp1"];
+                for (let i = 0; i < 3000; i += 1) {
+                    const frequency = i < 1500 ? 10 : 20;
+                    comparedSignal.push(String(Math.sin(2 * Math.PI * frequency * i / 250)));
+                }
+                await open("comparison.csv", comparedSignal.join("\n"));
+                selectChannel();
+                setIntervals(["0", "5.2", "6", "11.2"]);
+                check((await compare()).includes("Confirm"), "Comparison requires raw EEG confirmation");
+                confirm.click();
+                check((await analyze()) === "Analysis complete." && pieMatchesBands() &&
+                    [...doc.querySelectorAll("#analysis-bands .band > span:last-child")].some(value => value.textContent === "0.0%"),
+                    "Pie updates for a new recording and handles zero-sized bands");
+                check((await compare()) === "Comparison complete.", "Interval comparison completes");
+                const comparedBands = [...doc.querySelectorAll("#compare-bands tr")].map(row => [...row.cells].map(cell => cell.textContent));
+                const alpha = comparedBands.find(row => row[0] === "Alpha");
+                const beta = comparedBands.find(row => row[0] === "Beta");
+                check(comparedBands.length === 5 && parseFloat(alpha[1]) > 99 && parseFloat(alpha[2]) < 1 && parseFloat(alpha[3]) < -99 &&
+                    parseFloat(beta[1]) < 1 && parseFloat(beta[2]) > 99 && parseFloat(beta[3]) > 99, "Comparison detects the known alpha-to-beta change in percentage points");
+                const bandRows = [...doc.querySelectorAll("#compare-bands tr")];
+                const maxBandDifference = Math.max(...bandRows.map(row => Math.abs(parseFloat(row.cells[3].textContent))));
+                check(bandRows.every(row => {
+                    const difference = parseFloat(row.cells[3].textContent);
+                    const fill = row.cells[3].querySelector(".difference-fill");
+                    return difference === 0 ? !fill : fill &&
+                        fill.classList.contains(difference > 0 ? "difference-positive" : "difference-negative") &&
+                        Math.abs(parseFloat(fill.style.width) - Math.abs(difference) / maxBandDifference * 50) < 0.001;
+                }) && bandRows.some(row => row.cells[3].querySelector(".difference-positive")) &&
+                    bandRows.some(row => row.cells[3].querySelector(".difference-negative")), "Band difference bars show signed changes on the common scale");
+                const engagement = doc.querySelector("#compare-features tr");
+                check(engagement.cells[2].textContent.includes("low denominator") && engagement.cells[3].textContent.includes("low denominator"), "Comparison flags ratios and changes with low denominators");
+                check(parseFloat(engagement.cells[1].querySelector(".visual-fill").style.width) < 1 &&
+                    parseFloat(engagement.cells[2].querySelector(".visual-fill").style.width) === 100,
+                    "Feature bars compare unequal values within their row");
+                check(engagement.cells[3].querySelector(".difference-positive") &&
+                    parseFloat(engagement.cells[3].querySelector(".difference-fill").style.width) > 49,
+                    "Feature difference uses direction and the per-row scale");
+                check(doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s") && doc.querySelector("#compare-summary").textContent.includes("B: 6–10 s"), "Comparison reports actual Welch coverage");
+                setIntervals(["0.001", "4.005", "6", "10"]);
+                check((await compare()) === "Comparison complete." && doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s"), "Comparison rounds requested times to samples");
+                doc.querySelector("#interval-a-end").value = "4.1";
+                doc.querySelector("#interval-a-end").dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector("#compare-output").hidden, "Editing an interval clears the comparison");
+                const trace = doc.querySelector("#viewer-channels canvas");
+                trace.setPointerCapture = () => {};
+                position.value = "0";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                doc.querySelector("#select-interval-a").click();
+                check(doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "true", "Interval A graph selection activates");
+                clickTrace(trace, 0.1);
+                check(doc.querySelector("#selection-status").textContent.includes("first endpoint") &&
+                    Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
+                    doc.querySelector("#interval-a-end").value === "", "First click marks an endpoint in the time fields");
+                check((await compare()).includes("Finish or cancel"), "Comparison waits for a pending graph selection");
+                position.value = "8";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                clickTrace(trace, 0.9);
+                check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
+                    Math.abs(Number(doc.querySelector("#interval-a-end").value) - 10) < 0.001 &&
+                    doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false", "Two clicks select across different timeline windows");
+                doc.querySelector("#select-interval-b").click();
+                pointer(trace, "pointerdown", 0.9);
+                pointer(trace, "pointermove", 0.1);
+                pointer(trace, "pointerup", 0.1);
+                check(Math.abs(Number(doc.querySelector("#interval-b-start").value) - 6) < 0.001 &&
+                    Math.abs(Number(doc.querySelector("#interval-b-end").value) - 10) < 0.001 &&
+                    Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001, "Reverse drag selects interval B without changing A");
+                const ctx = trace.getContext("2d");
+                const pixel = fraction => ctx.getImageData(Math.floor(trace.width * fraction), 1, 1, 1).data;
+                check(pixel(0.02)[3] > 0 && pixel(0.15)[3] > pixel(0.02)[3], "Selected intervals are shaded on the signal");
+                check((await compare()) === "Comparison complete.", "Graph-selected intervals can be compared");
+                doc.querySelector("#select-interval-a").click();
+                doc.querySelector("#viewer-play").click();
+                clickTrace(trace, 0.5);
+                check(doc.querySelector("#compare-output").hidden && doc.querySelector("#viewer-play").textContent === "Play", "Starting a graph selection pauses playback and clears the previous comparison");
+                doc.querySelector("#select-interval-a").click();
+                check(doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false" &&
+                    Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001, "Canceling graph selection retains the previous interval");
+                doc.querySelector("#select-interval-a").click();
+                pointer(trace, "pointerdown", 0.1);
+                pointer(trace, "pointermove", 0.9);
+                pointer(trace, "pointercancel", 0.9);
+                check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001, "Canceling a drag does not change times");
+                doc.querySelector("#select-interval-a").click();
+                doc.querySelector("#select-interval-a").click();
+                clickTrace(trace, 0.5);
+                doc.querySelector("#interval-a-end").value = "9";
+                doc.querySelector("#interval-a-end").dispatchEvent(new Event("input", { bubbles: true }));
+                check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
+                    doc.querySelector("#interval-a-end").value === "9" &&
+                    doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false", "Manual editing cancels graph selection and keeps the edit");
+                const longSignal = ["Fp1,Cz"];
+                for (let i = 0; i < 6250; i += 1) longSignal.push(`${Math.sin(2 * Math.PI * 10 * i / 250)},${Math.sin(2 * Math.PI * 6 * i / 250)}`);
+                await open("long.csv", longSignal.join("\n"));
+                selectChannel();
+                confirm.click();
+                doc.querySelector("#analysis-button").click();
+                const channelSelect = doc.querySelector("#analysis-channel");
+                channelSelect.value = "1";
+                channelSelect.dispatchEvent(new Event("change", { bubbles: true }));
+                await new Promise(resolve => setTimeout(resolve, 50));
+                check(doc.querySelector("#analysis-output").hidden && !doc.querySelector("#analysis-status").textContent, "Changing channels cancels an in-progress analysis");
+                selectChannel();
+                confirm.click();
+                setIntervals(["0", "20", "0", "4"]);
+                doc.querySelector("#compare-button").click();
+                doc.querySelector("#interval-b-end").dispatchEvent(new Event("input", { bubbles: true }));
+                await new Promise(resolve => setTimeout(resolve, 50));
+                check(doc.querySelector("#compare-output").hidden && !doc.querySelector("#compare-status").textContent, "Editing intervals cancels an in-progress comparison");
+                const patterns = [0, 1].map(group => Array.from({ length: 2000 }, (_, i) => {
+                    const t = i / 250;
+                    return (group === 0 ? 2 : 0.25) * Math.sin(2 * Math.PI * 10 * t) +
+                        (group === 0 ? 0.25 : 2) * Math.sin(2 * Math.PI * 20 * t) +
+                        0.3 * Math.sin(2 * Math.PI * 2 * t) + 0.4 * Math.sin(2 * Math.PI * 6 * t) +
+                        0.2 * Math.sin(2 * Math.PI * 38 * t);
+                }));
+                const grouped = ["Fp1", ...patterns[0], ...patterns[0], ...patterns[1], ...patterns[1], ...patterns[1].slice(0, 250)].join("\n");
+                await open("grouped.csv", grouped);
+                selectChannel();
+                confirm.click();
+                setIntervals(["0", "8", "8", "16"]);
+                check((await compare()) === "Comparison complete." &&
+                    [...doc.querySelectorAll("#compare-features tr")].every(row =>
+                        row.cells[3].querySelector(".difference-track") && !row.cells[3].querySelector(".difference-fill")),
+                    "Identical feature values show neutral zero differences");
+                check(doc.querySelector("#cluster-duration").value === "4" && (await cluster()) === "Grouping complete." &&
+                    doc.querySelectorAll("#cluster-intervals tr").length === 8 &&
+                    doc.querySelector("#cluster-intervals tr").cells[1].textContent === "4" &&
+                    doc.querySelector("#cluster-summary").textContent.includes("8 intervals of 4 s"),
+                    "Grouping defaults to four-second intervals");
+                const durationSlider = doc.querySelector("#cluster-duration-slider");
+                check(!durationSlider.disabled && Number(durationSlider.min) === 4 &&
+                    Math.abs(Number(durationSlider.max) - 8.248) < 0.000001,
+                    "Duration slider uses the selected channel's valid range");
+                const sliderUpdate = waitForCluster();
+                durationSlider.value = "5.5";
+                durationSlider.dispatchEvent(new Event("input", { bubbles: true }));
+                check((await sliderUpdate) === "Grouping complete." &&
+                    doc.querySelector("#cluster-duration").value === "5.5" &&
+                    doc.querySelectorAll("#cluster-intervals tr").length === 6 &&
+                    doc.querySelector("#cluster-summary").textContent.includes("6 intervals of 5.5 s"),
+                    "Moving the duration slider automatically updates the grouping chart");
+                const latestUpdate = waitForCluster();
+                durationSlider.value = "5";
+                durationSlider.dispatchEvent(new Event("input", { bubbles: true }));
+                durationSlider.value = "6";
+                durationSlider.dispatchEvent(new Event("input", { bubbles: true }));
+                check((await latestUpdate) === "Grouping complete." &&
+                    doc.querySelector("#cluster-duration").value === "6" &&
+                    doc.querySelector("#cluster-summary").textContent.includes("5 intervals of 6 s"),
+                    "Rapid slider changes show only the latest grouping");
+                let moving = true;
+                let updatedWhileMoving = false;
+                const movingUpdate = waitForCluster().then(result => {
+                    if (moving && result === "Grouping complete.") updatedWhileMoving = true;
+                });
+                for (let i = 0; i < 10; i += 1) {
+                    durationSlider.value = i % 2 ? "5.5" : "6";
+                    durationSlider.dispatchEvent(new Event("input", { bubbles: true }));
+                    await new Promise(resolve => setTimeout(resolve, 70));
+                }
+                moving = false;
+                await movingUpdate;
+                check(updatedWhileMoving, "Grouping can update while the slider is still moving");
+                setClusterDuration("3.9");
+                check(!doc.querySelector("#cluster-output").hidden && doc.querySelector("#cluster-status").textContent.includes("Previous results") &&
+                    (await cluster()).includes("at least 4 seconds") && doc.querySelector("#cluster-output").hidden,
+                    "Duration edits identify previous results and reject values below four seconds");
+                setClusterDuration("");
+                check((await cluster()).includes("Invalid interval duration"), "Grouping requires an interval duration");
+                setClusterDuration("9");
+                check((await cluster()).includes("four complete intervals") && doc.querySelector("#cluster-status").textContent.includes("8.248 seconds"), "Grouping reports the recording-dependent upper duration");
+                setClusterDuration("5.5");
+                check((await cluster()) === "Grouping complete." &&
+                    doc.querySelectorAll("#cluster-intervals tr").length === 6 &&
+                    doc.querySelector("#cluster-intervals tr").cells[1].textContent === "5.5",
+                    "Grouping accepts fractional durations");
+                setClusterDuration("8");
+                check((await cluster()) === "Grouping complete.", "CLR clustering completes");
+                const groups = [...doc.querySelectorAll("#cluster-intervals tr")].map(row => row.cells[2].textContent);
+                check(groups.length === 4 && groups[0] === groups[1] && groups[2] === groups[3] && groups[0] !== groups[2], "Clustering separates known spectral patterns");
+                check(doc.querySelector("#cluster-summary").textContent.includes("1 s at the end omitted"), "Clustering reports omitted samples");
+                const segments = [...doc.querySelectorAll("#cluster-strip span")];
+                check(segments.length === groups.length && segments.every((segment, i) =>
+                    segment.className === (groups[i] === "Group 1" ? "group-one" : "group-two")) &&
+                    doc.querySelector("#cluster-strip-end").textContent === "32 s", "Group timeline reflects interval order and analyzed duration");
+                check(frame.contentWindow.getComputedStyle(doc.querySelector("#cluster-strip .group-one")).backgroundColor === "rgb(219, 19, 185)" &&
+                    frame.contentWindow.getComputedStyle(doc.querySelector("#cluster-bands .group-one")).backgroundColor === "rgb(219, 19, 185)",
+                    "Group 1 timeline and band bars use magenta");
+                const groupBands = [...doc.querySelectorAll("#cluster-bands tr")];
+                check(groupBands.every(row => [1, 2].every(index =>
+                    Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - parseFloat(row.cells[index].textContent)) < 0.001)),
+                    "Group band bars match displayed percentages");
+                const maxGroupDifference = Math.max(...groupBands.map(row => Math.abs(parseFloat(row.cells[3].textContent))));
+                check(maxGroupDifference > 0 && doc.querySelector("#cluster-difference-scale").textContent.includes(`±${maxGroupDifference.toFixed(1)}`) &&
+                    groupBands.every(row => {
+                    const difference = Math.round((parseFloat(row.cells[2].textContent) - parseFloat(row.cells[1].textContent)) * 10) / 10;
+                    const fill = row.cells[3].querySelector(".difference-fill");
+                    return Math.abs(parseFloat(row.cells[3].textContent) - difference) < 0.001 &&
+                        (difference === 0 ? !fill : fill &&
+                            fill.classList.contains(difference > 0 ? "difference-positive" : "difference-negative") &&
+                            Math.abs(parseFloat(fill.style.width) - Math.abs(difference) / maxGroupDifference * 50) < 0.001);
+                }) && groupBands.some(row => row.cells[3].querySelector(".difference-positive")) &&
+                    groupBands.some(row => row.cells[3].querySelector(".difference-negative")), "Group difference bars match displayed percentages and signs");
+                const alphaGroups = [...groupBands[2].cells].slice(1).map(cell => parseFloat(cell.textContent));
+                const betaGroups = [...groupBands[3].cells].slice(1).map(cell => parseFloat(cell.textContent));
+                const firstGroup = Number(groups[0].slice(-1)) - 1;
+                check(alphaGroups[firstGroup] > betaGroups[firstGroup] && betaGroups[1 - firstGroup] > alphaGroups[1 - firstGroup], "Group averages describe their original band shares");
+                for (const width of [320, 375, 768, 1200]) {
+                    frame.style.width = `${width}px`;
+                    const titleLeft = doc.querySelector("#viewer-title").getBoundingClientRect().left;
+                    const aligned = [
+                        ".viewer-panel", "#analysis-title", ".interval-comparison h4",
+                        "#compare-output caption", "#cluster-strip", "#viewer-channels canvas",
+                    ].every(selector => Math.abs(doc.querySelector(selector).getBoundingClientRect().left - titleLeft) < 1);
+                    const viewer = doc.querySelector("#recording-viewer");
+                    const canvas = doc.querySelector("#viewer-channels canvas");
+                    check(aligned && Math.abs(canvas.getBoundingClientRect().width - viewer.getBoundingClientRect().width) < 1 &&
+                        viewer.scrollWidth <= viewer.clientWidth, `Recording analysis and signal use the available width at ${width}px`);
+                    const sampleCard = doc.querySelector("#data");
+                    check(sampleCard.scrollWidth <= sampleCard.clientWidth, `Sample controls fit the upload card at ${width}px`);
+                    const paragraphAlignment = frame.contentWindow.getComputedStyle(doc.querySelector("#viewer-explanation")).textAlign;
+                    check(width <= 800 ? paragraphAlignment === "justify" : paragraphAlignment !== "justify",
+                        `Paragraph alignment follows the screen width at ${width}px`);
+                    const duration = doc.querySelector("#cluster-duration").getBoundingClientRect();
+                    const groupButton = doc.querySelector("#cluster-button").getBoundingClientRect();
+                    const durationLabel = doc.querySelector('label[for="cluster-duration"]').getBoundingClientRect();
+                    check(Math.abs(duration.bottom - groupButton.bottom) < 1 && groupButton.left >= duration.right &&
+                        durationLabel.bottom <= Math.min(duration.top, groupButton.top),
+                        `Grouping button aligns beside the duration input at ${width}px`);
+                }
+                frame.style.width = "";
+                doc.querySelector("#cluster-button").click();
+                selectChannel();
+                await new Promise(resolve => setTimeout(resolve, 50));
+                check(doc.querySelector("#cluster-output").hidden && !doc.querySelector("#cluster-status").textContent, "Changing channels cancels clustering");
+                confirm.click();
+                doc.querySelector("#cluster-button").click();
+                const editedDuration = waitForCluster();
+                setClusterDuration("4");
+                check((await editedDuration) === "Grouping complete." &&
+                    doc.querySelector("#cluster-summary").textContent.includes("8 intervals of 4 s"),
+                    "Editing duration cancels stale clustering and recomputes");
+                setClusterDuration("8");
+                const clrSignal = ["Fp1"];
+                for (const delta of [0.001, 0.002, 0.02, 0.04]) {
+                    const shares = [delta, 0.1 - delta, 0.2, 0.3, 0.4];
+                    for (let i = 0; i < 2000; i += 1) {
+                        clrSignal.push(shares.reduce((sum, share, band) =>
+                            sum + Math.sqrt(share) * Math.sin(2 * Math.PI * [2, 6, 10, 20, 38][band] * i / 250), 0));
+                    }
+                }
+                await open("clr-sensitive.csv", clrSignal.join("\n"));
+                selectChannel();
+                confirm.click();
+                check((await cluster()) === "Grouping complete.", "CLR-sensitive example is grouped");
+                const clrGroups = [...doc.querySelectorAll("#cluster-intervals tr")].map(row => row.cells[2].textContent);
+                check(clrGroups[0] === clrGroups[1] && clrGroups[2] === clrGroups[3] && clrGroups[0] !== clrGroups[2], "Grouping uses log-ratio rather than raw-share distances");
+                await open("identical.csv", ["Fp1", ...patterns[0], ...patterns[0], ...patterns[0], ...patterns[0]].join("\n"));
+                selectChannel();
+                confirm.click();
+                check((await cluster()).includes("indistinguishable") && doc.querySelector("#cluster-output").hidden, "Grouping rejects identical compositions");
+                await open("flat-interval.csv", ["Fp1", ...patterns[0], ...Array(2000).fill(0), ...patterns[1], ...patterns[1]].join("\n"));
+                selectChannel();
+                confirm.click();
+                check((await cluster()).includes("Interval 2: No usable power") && doc.querySelector("#cluster-output").hidden, "Grouping reports an interval without usable power");
+                rateInput.value = "100";
+                await open("many-intervals.csv", `Fp1\n${Array(400400).fill("1").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                const longSlider = doc.querySelector("#cluster-duration-slider");
+                check(!longSlider.disabled && Math.abs(Number(longSlider.min) - 4.01) < 0.000001,
+                    "Slider minimum increases when four-second windows exceed 1,000 intervals");
+                const longUpdate = waitForCluster();
+                longSlider.value = longSlider.min;
+                longSlider.dispatchEvent(new Event("input", { bubbles: true }));
+                check((await longUpdate).includes("Interval 1: No usable power"),
+                    "Slider minimum satisfies the interval-count limit");
+                setClusterDuration("4");
+                check((await cluster()).includes("more than 1,000 intervals") && doc.querySelector("#cluster-status").textContent.includes("increase the duration"),
+                    "Grouping explains the minimum duration for long recordings");
+                rateInput.value = "250.125";
+                await open("fractional-rate.csv", grouped);
+                selectChannel();
+                confirm.click();
+                check((await cluster()) === "Grouping complete." && doc.querySelectorAll("#cluster-intervals tr").length === 8 &&
+                    Number(doc.querySelector("#cluster-intervals tr").cells[1].textContent) === Number((1001 / 250.125).toFixed(6)),
+                    "Four-second intervals contain enough samples at fractional sampling rates");
+                results.textContent = checks.join("\n") + "\nAll tests passed.";
+                results.dataset.result = "passed";
+            } catch (error) {
+                results.textContent = checks.join("\n") + `\nFAIL ${error.message}`;
+                results.dataset.result = "failed";
+            }
+        });
+    </script>
+</body>
+</html>

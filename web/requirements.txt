@@ -1,0 +1,5 @@
+Django==6.0.11
+psycopg[binary]==3.3.10
+mne==1.12.1
+numpy==2.4.6
+scipy==1.17.1

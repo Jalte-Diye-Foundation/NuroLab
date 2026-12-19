@@ -23,3 +23,8 @@ replay_pid*.log
 keystore.properties
 release-keystore.jks
 *.jks
+
+# Local web development
+web/.venv/
+web/.env
+__pycache__/
