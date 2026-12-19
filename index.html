@@ -81,7 +81,7 @@
                     <div class="viewer-inputs">
                         <button class="button button-primary viewer-upload" id="choose-recording" type="button">Upload EEG or CSV file <span aria-hidden="true">&rarr;</span></button>
                         <div class="viewer-field">
-                            <label for="csv-rate">CSV rate (Hz)</label>
+                            <label for="csv-rate">Sample rate (Hz)</label>
                             <input id="csv-rate" type="number" min="0.001" max="100000" step="any" placeholder="e.g. 256">
                         </div>
                     </div>
@@ -91,7 +91,7 @@
                         <a class="text-link" href="web/assets/nurolab-synthetic-demo.edf" download>Download sample EDF</a>
                     </div>
                     <p class="card-caption">The sample is a synthetic tutorial signal downloaded from this site, not a real EEG or a person's data. Try comparing 0–16 s with 16–32 s on Synthetic Fp1. <a href="web/assets/nurolab-synthetic-demo-license.txt">Sample usage terms</a></p>
-                    <p class="card-caption">Recorded playback and research-only analysis; no device connection</p>
+                    <p class="card-caption">Sample rate applies to CSV; EDF/BDF files provide their own. Recorded playback and research-only analysis; no device connection.</p>
                 </article>
             </div>
         </section>

@@ -40,7 +40,8 @@ Repeated header rows are skipped and reported. Irregular or non-increasing
 timestamps are not used; the viewer preserves data row order and warns the
 user. Without usable timestamps or a sampling rate, it displays sample order
 and disables timed playback; enter the rate in Hz and leave the field to enable
-it. The rate field is beside the upload button. When timestamps are ignored,
+it. The "Sample rate" field beside the upload button applies only to CSV files;
+EDF/BDF rates come from their headers. When timestamps are ignored,
 verify that the entered rate applies to the file before using timed playback.
 CSV values are displayed in their original units, which the viewer cannot infer.
 The viewer cannot determine whether values are raw signals or derived features.
