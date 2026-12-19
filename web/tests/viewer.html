@@ -158,6 +158,11 @@
                 return bytes;
             }
             try {
+                const logos = [...doc.querySelectorAll(".brand-mark, .footer-logo")];
+                check(logos.length === 2 && logos.every(logo => logo.complete && logo.naturalWidth > 0 &&
+                    logo.getAttribute("src") === "web/assets/nurolab-wordmark.png" &&
+                    frame.contentWindow.getComputedStyle(logo).objectFit === "contain"),
+                    "Header and footer display the complete Nurolab wordmark");
                 const viewer = doc.querySelector("#recording-viewer");
                 check(viewer.hidden, "Viewer is hidden before a file is selected");
                 let chooserOpened = false;
