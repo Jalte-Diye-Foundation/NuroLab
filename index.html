@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css">
+    <link rel="stylesheet" href="web/assets/style.css?v=2">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -16,20 +16,18 @@
             <a href="#overview" aria-label="Nurolab overview"><img class="brand-mark" src="web/assets/nurolab_logo.png" alt=""></a>
             <a class="foundation-link" href="https://jaltediyefoundation.org/">A product of Jalte Diye Foundation</a>
         </div>
-        <div class="header-auth">
+        <div class="header-auth header-actions">
+            <div class="theme-controls" role="group" aria-label="Theme and text size" hidden>
+                <button type="button" class="theme-choice theme-light" data-theme-choice="light" aria-label="Light theme" title="Light theme" aria-pressed="false"></button>
+                <button type="button" class="theme-choice theme-dark" data-theme-choice="dark" aria-label="Dark theme" title="Dark theme" aria-pressed="false"></button>
+                <button type="button" class="zoom-choice" data-zoom="out" aria-label="Decrease text size" title="Decrease text size">A&minus;</button>
+                <button type="button" class="zoom-choice" data-zoom="reset" aria-label="Reset text size to default" title="Reset text size to default">100%</button>
+                <button type="button" class="zoom-choice" data-zoom="in" aria-label="Increase text size" title="Increase text size">A+</button>
+            </div>
             <button class="button button-disabled" type="button" disabled>Log in</button>
             <button class="button button-disabled" type="button" disabled>Sign up</button>
         </div>
     </header>
-    <div class="appearance-bar">
-        <div class="theme-controls" role="group" aria-label="Theme and text size" hidden>
-            <button type="button" class="theme-choice theme-light" data-theme-choice="light" aria-label="Light theme" title="Light theme" aria-pressed="false"></button>
-            <button type="button" class="theme-choice theme-dark" data-theme-choice="dark" aria-label="Dark theme" title="Dark theme" aria-pressed="false"></button>
-            <button type="button" class="zoom-choice" data-zoom="out" aria-label="Decrease text size" title="Decrease text size">A&minus;</button>
-            <button type="button" class="zoom-choice" data-zoom="reset" aria-label="Reset text size to default" title="Reset text size to default">100%</button>
-            <button type="button" class="zoom-choice" data-zoom="in" aria-label="Increase text size" title="Increase text size">A+</button>
-        </div>
-    </div>
 
     <main id="main">
         <div class="notice"><strong>Prototype only.</strong> Accounts, file analysis, and device connections are not available on this website. The signal preview below is illustrative, not a live EEG recording.</div>

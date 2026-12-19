@@ -33,6 +33,10 @@ html[data-theme="dark"] img, html[data-theme="dark"] .theme-controls { filter: i
 .header-auth > span { overflow-wrap: anywhere; }
 .header-auth form { margin: 0; }
 .header-auth .button { min-height: 40px; }
+.header-actions { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+.header-actions .theme-controls { gap: 4px; }
+.header-actions .theme-controls button { min-width: 24px; height: 24px; font-size: 10px; }
+.header-actions .theme-controls .theme-choice { width: 24px; }
 .footer-links a:hover, .text-link:hover { text-decoration: underline; }
 .live-pill, .status { border-radius: 20px; font-size: 10px; font-weight: 750; letter-spacing: .08em; }
 main { max-width: 1320px; margin: auto; padding: 0 5%; }
