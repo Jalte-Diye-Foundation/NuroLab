@@ -29,8 +29,8 @@ Repeated header rows are skipped and reported. Irregular or non-increasing
 timestamps are not used; the viewer preserves data row order and warns the
 user. Without usable timestamps or a sampling rate, it displays sample order
 and disables timed playback; enter the rate in Hz and leave the field to enable
-it. When timestamps are ignored, verify that the entered rate applies to the
-file before using timed playback.
+it. The rate field is beside the upload button. When timestamps are ignored,
+verify that the entered rate applies to the file before using timed playback.
 CSV values are displayed in their original units, which the viewer cannot infer.
 The viewer cannot determine whether values are raw signals or derived features.
 Maximum file size is 128 MiB for EDF/BDF and 20 MiB for CSV. Recordings are
