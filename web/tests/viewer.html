@@ -77,6 +77,24 @@
                     doc.querySelector("#compare-button").click();
                 });
             }
+            function cluster() {
+                return new Promise((resolve, reject) => {
+                    const output = doc.querySelector("#cluster-status");
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out grouping intervals"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (output.textContent && output.textContent !== "Grouping locally...") {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(output.textContent);
+                        }
+                    });
+                    observer.observe(output, { childList: true });
+                    doc.querySelector("#cluster-button").click();
+                });
+            }
             function setIntervals(values) {
                 ["a-start", "a-end", "b-start", "b-end"].forEach((id, index) => {
                     const field = doc.querySelector(`#interval-${id}`);
@@ -203,12 +221,14 @@
                 await open("unknown.csv", "Fp1\n1\n2\n");
                 check((await analyze()).includes("sampling rate"), "Analysis requires a known sampling rate");
                 check((await compare()).includes("sampling rate"), "Comparison requires a known sampling rate");
+                check((await cluster()).includes("sampling rate"), "Grouping requires a known sampling rate");
                 rateInput.value = "80";
                 await open("slow.csv", `Fp1\n${Array(400).fill("1").join("\n")}`);
                 selectChannel();
                 confirm.click();
                 check((await analyze()).includes("greater than 90"), "Analysis rejects insufficient sample rates");
                 check((await compare()).includes("greater than 90"), "Comparison rejects insufficient sample rates");
+                check((await cluster()).includes("greater than 90"), "Grouping rejects insufficient sample rates");
                 rateInput.value = "250";
                 await open("short.csv", `Fp1\n${Array(750).fill("1").join("\n")}`);
                 selectChannel();
@@ -229,9 +249,12 @@
                 await open("mixed.csv", samples.join("\n"));
                 check((await analyze()).includes("Select a raw EEG channel"), "Analysis requires an explicit channel");
                 check((await compare()).includes("Select a raw EEG channel"), "Comparison requires an explicit channel");
+                check((await cluster()).includes("Select a raw EEG channel"), "Grouping requires an explicit channel");
                 selectChannel();
                 check((await analyze()).includes("Confirm"), "Analysis requires confirmation of raw uniform EEG");
+                check((await cluster()).includes("Confirm"), "Grouping requires raw EEG confirmation");
                 confirm.click();
+                check((await cluster()).includes("four complete"), "Grouping requires four complete intervals");
                 check((await analyze()) === "Analysis complete.", "Band analysis completes");
                 const percentages = [...doc.querySelectorAll("#analysis-bands .band > span:last-child")]
                     .map(element => Number.parseFloat(element.textContent));
@@ -305,6 +328,52 @@
                 doc.querySelector("#interval-b-end").dispatchEvent(new Event("input", { bubbles: true }));
                 await new Promise(resolve => setTimeout(resolve, 50));
                 check(doc.querySelector("#compare-output").hidden && !doc.querySelector("#compare-status").textContent, "Editing intervals cancels an in-progress comparison");
+                const patterns = [0, 1].map(group => Array.from({ length: 2000 }, (_, i) => {
+                    const t = i / 250;
+                    return (group === 0 ? 2 : 0.25) * Math.sin(2 * Math.PI * 10 * t) +
+                        (group === 0 ? 0.25 : 2) * Math.sin(2 * Math.PI * 20 * t) +
+                        0.3 * Math.sin(2 * Math.PI * 2 * t) + 0.4 * Math.sin(2 * Math.PI * 6 * t) +
+                        0.2 * Math.sin(2 * Math.PI * 38 * t);
+                }));
+                const grouped = ["Fp1", ...patterns[0], ...patterns[0], ...patterns[1], ...patterns[1], ...patterns[1].slice(0, 250)].join("\n");
+                await open("grouped.csv", grouped);
+                selectChannel();
+                confirm.click();
+                check((await cluster()) === "Grouping complete.", "CLR clustering completes");
+                const groups = [...doc.querySelectorAll("#cluster-intervals tr")].map(row => row.cells[2].textContent);
+                check(groups.length === 4 && groups[0] === groups[1] && groups[2] === groups[3] && groups[0] !== groups[2], "Clustering separates known spectral patterns");
+                check(doc.querySelector("#cluster-summary").textContent.includes("1 s at the end omitted"), "Clustering reports omitted samples");
+                const groupBands = [...doc.querySelectorAll("#cluster-bands tr")];
+                const alphaGroups = [...groupBands[2].cells].slice(1).map(cell => parseFloat(cell.textContent));
+                const betaGroups = [...groupBands[3].cells].slice(1).map(cell => parseFloat(cell.textContent));
+                const firstGroup = Number(groups[0].slice(-1)) - 1;
+                check(alphaGroups[firstGroup] > betaGroups[firstGroup] && betaGroups[1 - firstGroup] > alphaGroups[1 - firstGroup], "Group averages describe their original band shares");
+                doc.querySelector("#cluster-button").click();
+                selectChannel();
+                await new Promise(resolve => setTimeout(resolve, 50));
+                check(doc.querySelector("#cluster-output").hidden && !doc.querySelector("#cluster-status").textContent, "Changing channels cancels clustering");
+                const clrSignal = ["Fp1"];
+                for (const delta of [0.001, 0.002, 0.02, 0.04]) {
+                    const shares = [delta, 0.1 - delta, 0.2, 0.3, 0.4];
+                    for (let i = 0; i < 2000; i += 1) {
+                        clrSignal.push(shares.reduce((sum, share, band) =>
+                            sum + Math.sqrt(share) * Math.sin(2 * Math.PI * [2, 6, 10, 20, 38][band] * i / 250), 0));
+                    }
+                }
+                await open("clr-sensitive.csv", clrSignal.join("\n"));
+                selectChannel();
+                confirm.click();
+                check((await cluster()) === "Grouping complete.", "CLR-sensitive example is grouped");
+                const clrGroups = [...doc.querySelectorAll("#cluster-intervals tr")].map(row => row.cells[2].textContent);
+                check(clrGroups[0] === clrGroups[1] && clrGroups[2] === clrGroups[3] && clrGroups[0] !== clrGroups[2], "Grouping uses log-ratio rather than raw-share distances");
+                await open("identical.csv", ["Fp1", ...patterns[0], ...patterns[0], ...patterns[0], ...patterns[0]].join("\n"));
+                selectChannel();
+                confirm.click();
+                check((await cluster()).includes("indistinguishable") && doc.querySelector("#cluster-output").hidden, "Grouping rejects identical compositions");
+                await open("flat-interval.csv", ["Fp1", ...patterns[0], ...Array(2000).fill(0), ...patterns[1], ...patterns[1]].join("\n"));
+                selectChannel();
+                confirm.click();
+                check((await cluster()).includes("Interval 2: No usable power") && doc.querySelector("#cluster-output").hidden, "Grouping reports an interval without usable power");
                 results.textContent = checks.join("\n") + "\nAll tests passed.";
                 results.dataset.result = "passed";
             } catch (error) {

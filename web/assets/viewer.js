@@ -32,6 +32,12 @@
     const compareSummary = document.querySelector("#compare-summary");
     const compareBands = document.querySelector("#compare-bands");
     const compareFeatures = document.querySelector("#compare-features");
+    const clusterButton = document.querySelector("#cluster-button");
+    const clusterStatus = document.querySelector("#cluster-status");
+    const clusterOutput = document.querySelector("#cluster-output");
+    const clusterSummary = document.querySelector("#cluster-summary");
+    const clusterBands = document.querySelector("#cluster-bands");
+    const clusterIntervals = document.querySelector("#cluster-intervals");
     const maxValues = 16000000;
     const maxChannels = 64;
     const windowSeconds = 5;
@@ -49,6 +55,7 @@
     let selectedFile = null;
     let analysisRun = 0;
     let comparisonRun = 0;
+    let clusterRun = 0;
 
     function resetAnalysis() {
         analysisRun += 1;
@@ -64,6 +71,14 @@
         compareOutput.hidden = true;
         compareStatus.textContent = "";
         compareStatus.classList.remove("error");
+    }
+
+    function resetClustering() {
+        clusterRun += 1;
+        clusterButton.disabled = false;
+        clusterOutput.hidden = true;
+        clusterStatus.textContent = "";
+        clusterStatus.classList.remove("error");
     }
 
     function fft(real, imaginary) {
@@ -166,6 +181,39 @@
             ["Alpha / theta", ...ratio(alpha, theta)],
             ["Five-band entropy (nats)", -shares.reduce((sum, share) => sum + (share === 0 ? 0 : share * Math.log(share)), 0), false],
         ];
+    }
+
+    function clusterCompositions(shares) {
+        const points = shares.map(bands => {
+            const logs = bands.map(share => Math.log(share + 0.000001));
+            const mean = logs.reduce((sum, value) => sum + value, 0) / logs.length;
+            return logs.map(value => value - mean);
+        });
+        const distance = (a, b) => a.reduce((sum, value, i) => sum + (value - b[i]) ** 2, 0);
+        const farthest = point => points.reduce((best, candidate) =>
+            distance(point, candidate) > distance(point, best) ? candidate : best, points[0]);
+        const first = farthest(points[0]);
+        const second = farthest(first);
+        if (distance(first, second) < 1e-20) {
+            throw new Error("The intervals have indistinguishable band compositions; two groups cannot be formed.");
+        }
+        let centroids = [first, second];
+        let assignments = points.map(() => -1);
+        for (let iteration = 0; iteration < 100; iteration += 1) {
+            const next = points.map(point => distance(point, centroids[0]) <= distance(point, centroids[1]) ? 0 : 1);
+            if (next.every((group, i) => group === assignments[i])) return next;
+            const counts = [0, 0];
+            const sums = [Array(5).fill(0), Array(5).fill(0)];
+            points.forEach((point, i) => {
+                const group = next[i];
+                counts[group] += 1;
+                point.forEach((value, band) => { sums[group][band] += value; });
+            });
+            if (counts.includes(0)) throw new Error("Two non-empty groups could not be formed.");
+            centroids = sums.map((sum, group) => sum.map(value => value / counts[group]));
+            assignments = next;
+        }
+        throw new Error("Grouping did not converge within 100 iterations.");
     }
 
     function formatFeature(value, signed = false, lowDenominator = false) {
@@ -520,6 +568,7 @@
         pause();
         resetAnalysis();
         resetComparison();
+        resetClustering();
         intervalInputs.forEach(input => { input.value = ""; });
         analysisConfirm.checked = false;
         analysisChannel.replaceChildren(new Option("Select a channel", ""));
@@ -605,11 +654,13 @@
     analysisChannel.addEventListener("change", () => {
         resetAnalysis();
         resetComparison();
+        resetClustering();
         analysisConfirm.checked = false;
     });
     analysisConfirm.addEventListener("change", () => {
         resetAnalysis();
         resetComparison();
+        resetClustering();
     });
     intervalInputs.forEach(input => input.addEventListener("input", resetComparison));
     analysisButton.addEventListener("click", async () => {
@@ -724,6 +775,83 @@
             compareStatus.textContent = `Unable to compare: ${error.message}`;
         } finally {
             if (run === comparisonRun) compareButton.disabled = false;
+        }
+    });
+
+    clusterButton.addEventListener("click", async () => {
+        resetClustering();
+        const run = clusterRun;
+        try {
+            if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before grouping intervals.");
+            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel to group.");
+            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG and the rate is correct.");
+            const channel = recording.channels[Number(analysisChannel.value)];
+            if (!channel) throw new Error("Select a valid EEG channel.");
+            if (!Number.isFinite(channel.rate) || channel.rate <= 90 || channel.rate > 4096) {
+                throw new Error("The channel sampling rate must be greater than 90 and at most 4096 Hz.");
+            }
+            const size = 2 * Math.round(channel.rate * 4);
+            const count = Math.floor(channel.values.length / size);
+            if (count < 4) throw new Error("At least four complete eight-second intervals are required.");
+            if (count > 1000) throw new Error("This recording has more than 1,000 intervals; use a shorter recording.");
+            clusterButton.disabled = true;
+            clusterStatus.textContent = "Grouping locally...";
+            const shares = [];
+            for (let i = 0; i < count; i += 1) {
+                let result;
+                try {
+                    result = await bandPower({ rate: channel.rate, values: channel.values.subarray(i * size, (i + 1) * size) }, () => run !== clusterRun);
+                } catch (error) {
+                    throw new Error(`Interval ${i + 1}: ${error.message}`);
+                }
+                if (run !== clusterRun || !result) return;
+                shares.push(result.shares);
+                if (i % 4 === 3) {
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    if (run !== clusterRun) return;
+                }
+            }
+            const assignments = clusterCompositions(shares);
+            const counts = [0, 0];
+            const sums = [Array(5).fill(0), Array(5).fill(0)];
+            clusterIntervals.replaceChildren();
+            assignments.forEach((group, i) => {
+                counts[group] += 1;
+                shares[i].forEach((value, band) => { sums[group][band] += value; });
+                const row = document.createElement("tr");
+                [Number((i * size / channel.rate).toFixed(6)), Number(((i + 1) * size / channel.rate).toFixed(6)), `Group ${group + 1}`]
+                    .forEach(value => {
+                        const cell = document.createElement("td");
+                        cell.textContent = value;
+                        row.append(cell);
+                    });
+                clusterIntervals.append(row);
+            });
+            clusterBands.replaceChildren();
+            frequencyBands.forEach(([name], band) => {
+                const row = document.createElement("tr");
+                const label = document.createElement("th");
+                label.scope = "row";
+                label.textContent = name;
+                row.append(label);
+                sums.forEach((sum, group) => {
+                    const cell = document.createElement("td");
+                    cell.textContent = `${(100 * sum[band] / counts[group]).toFixed(1)}%`;
+                    row.append(cell);
+                });
+                clusterBands.append(row);
+            });
+            const smallShares = shares.flat().filter(share => share < 0.000001).length;
+            const remainder = Number(((channel.values.length - count * size) / channel.rate).toFixed(6));
+            clusterSummary.textContent = `${channel.label} · ${Number(channel.rate.toPrecision(6))} Hz · ${count} intervals: group 1 has ${counts[0]}, group 2 has ${counts[1]}. ${remainder} s at the end omitted. ${smallShares} band shares were below the offset.`;
+            clusterOutput.hidden = false;
+            clusterStatus.textContent = "Grouping complete.";
+        } catch (error) {
+            if (run !== clusterRun) return;
+            clusterStatus.classList.add("error");
+            clusterStatus.textContent = `Unable to group intervals: ${error.message}`;
+        } finally {
+            if (run === clusterRun) clusterButton.disabled = false;
         }
     });
 

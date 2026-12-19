@@ -72,6 +72,23 @@ absolute power. A larger share may reflect a decrease in other bands rather
 than an increase in that band's absolute power. The viewer does not identify
 recording conditions, emotions, or medical conditions.
 
+The exploratory grouping feature uses the selected, confirmed channel and
+requires at least four complete non-overlapping intervals, each approximately
+eight seconds (twice the sample-rounded four-second Welch window). At most 1,000
+intervals are accepted; a trailing partial interval is omitted. Each interval
+uses the same Welch band-power method as above. If an interval has no usable
+power, grouping stops and identifies it rather than silently dropping it.
+
+The five unrounded shares have 0.000001 added to each before taking logarithms
+and subtracting their mean (CLR). The offset makes zero shares usable but can
+affect small bands; the interface reports how many were below it. Deterministic
+two-centroid k-means groups the CLR vectors, without feature standardization or
+training labels. Group averages are arithmetic means of the original shares.
+Grouping forces a split even if it is not meaningful; labels are arbitrary and
+cannot identify experimental conditions or health states. Artifacts can drive
+the results. Identical compositions, empty clusters, and failure to converge are
+reported as errors. This is exploratory, not a validated classifier.
+
 ## Setup on Windows
 
 Install PostgreSQL with port 5432, keeping its connections restricted to

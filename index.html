@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=18">
+    <link rel="stylesheet" href="web/assets/style.css?v=19">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -175,6 +175,31 @@
                                 <p class="viewer-help">Derived features use unrounded band shares; their changes are differences between ratios or entropy values, not percentage points. These research features cannot determine focus, drowsiness, emotion or a diagnosis. Five-band entropy describes power distribution, not irregularity over time. "Low denominator" means less than 0.1% of total band power and indicates sensitivity to noise; zero-denominator or non-finite ratios are unavailable.</p>
                             </div>
                         </div>
+                        <div class="interval-comparison">
+                            <h4>Explore similar intervals</h4>
+                            <p class="viewer-help">Using the selected channel and confirmation above, group consecutive eight-second intervals by their five-band composition. This needs at least four complete intervals and runs locally.</p>
+                            <p class="viewer-help">The algorithm forces two groups even when no meaningful difference exists. Group numbers are arbitrary: they do not identify eyes-open, eyes-closed, emotions, or medical conditions. Noise and artifacts can drive the grouping.</p>
+                            <div class="viewer-analysis-controls"><button class="button button-primary" id="cluster-button" type="button">Group similar intervals</button></div>
+                            <p class="viewer-status" id="cluster-status" role="status" aria-live="polite"></p>
+                            <div id="cluster-output" hidden>
+                                <p class="viewer-help" id="cluster-summary"></p>
+                                <div class="comparison-table-wrap">
+                                    <table class="comparison-table feature-table">
+                                        <caption>Average relative band power per group</caption>
+                                        <thead><tr><th scope="col">Band</th><th scope="col">Group 1</th><th scope="col">Group 2</th></tr></thead>
+                                        <tbody id="cluster-bands"></tbody>
+                                    </table>
+                                </div>
+                                <div class="comparison-table-wrap cluster-timeline">
+                                    <table class="comparison-table feature-table">
+                                        <caption>Interval assignments</caption>
+                                        <thead><tr><th scope="col">Start (s)</th><th scope="col">End (s)</th><th scope="col">Group</th></tr></thead>
+                                        <tbody id="cluster-intervals"></tbody>
+                                    </table>
+                                </div>
+                                <p class="viewer-help">Each interval's unrounded band shares are transformed using centered log-ratios after adding 0.000001 to each share. This small offset handles zero power but can affect very small bands. Two-group k-means uses these transformed values, without labels or validation; groups are specific to this recording and channel. Band percentages above are arithmetic averages of the original shares.</p>
+                            </div>
+                        </div>
                     </section>
                     <div id="viewer-channels" class="viewer-channels" aria-label="Recorded signal channels"></div>
                 </div>
@@ -200,6 +225,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=8" defer></script>
+    <script src="web/assets/viewer.js?v=9" defer></script>
 </body>
 </html>

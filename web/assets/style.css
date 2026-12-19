@@ -145,6 +145,7 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .comparison-table th, .comparison-table td { padding: 8px; border-bottom: 1px solid #dce5ec; text-align: left; white-space: nowrap; }
 .feature-table { margin-top: 20px; }
 .feature-table th[scope="row"] { white-space: normal; }
+.cluster-timeline { max-height: 320px; overflow: auto; }
 .research-note { display: flex; align-items: center; gap: 20px; margin-bottom: 60px; padding: 26px; border: 1px solid #e7dfd2; border-radius: 12px; background: #fff; }
 .research-icon { display: grid; place-items: center; flex: 0 0 37px; height: 37px; border: 1px solid #a9c6db; border-radius: 50%; font-family: Georgia, serif; font-size: 19px; }
 .research-note .eyebrow { margin-bottom: 7px; }
