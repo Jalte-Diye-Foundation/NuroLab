@@ -6,6 +6,11 @@ Registration is open in this local private-beta preview. The password reset and
 email verification flows are not implemented. Do not use real or sensitive data.
 This setup is not suitable for public deployment.
 
+The GitHub Pages site uses the repository-root `index.html` and the shared
+assets in `web/assets/`. It is a static preview: accounts, uploads, analysis,
+and device connections are unavailable there. The Django template in
+`web/templates/index.html` is only rendered by the local Django application.
+
 ## Setup on Windows
 
 Install PostgreSQL with port 5432, keeping its connections restricted to

@@ -6,26 +6,33 @@
     <meta name="description" content="Explore the Nurolab research application prototype from Jalte Diye Foundation.">
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
-    <link rel="stylesheet" href="style.css">
+    <script src="web/assets/theme.js"></script>
+    <link rel="stylesheet" href="web/assets/style.css">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="topbar">
-        <a class="brand" href="#overview" aria-label="Nurolab overview">
-            <span class="brand-mark" aria-hidden="true">N</span>
-            <span>nurolab <small>by Jalte Diye Foundation</small></span>
-        </a>
-        <nav aria-label="Main navigation">
-            <a href="#overview">Overview</a>
-            <a href="#devices">Devices</a>
-            <a href="#data">Data</a>
-            <a href="#account">Account</a>
-        </nav>
-        <span class="prototype-tag">Prototype</span>
+        <div class="brand">
+            <a href="#overview" aria-label="Nurolab overview"><img class="brand-mark" src="web/assets/nurolab_logo.png" alt=""></a>
+            <a class="foundation-link" href="https://jaltediyefoundation.org/">A product of Jalte Diye Foundation</a>
+        </div>
+        <div class="header-auth">
+            <button class="button button-disabled" type="button" disabled>Log in</button>
+            <button class="button button-disabled" type="button" disabled>Sign up</button>
+        </div>
     </header>
+    <div class="appearance-bar">
+        <div class="theme-controls" role="group" aria-label="Theme and text size" hidden>
+            <button type="button" class="theme-choice theme-light" data-theme-choice="light" aria-label="Light theme" title="Light theme" aria-pressed="false"></button>
+            <button type="button" class="theme-choice theme-dark" data-theme-choice="dark" aria-label="Dark theme" title="Dark theme" aria-pressed="false"></button>
+            <button type="button" class="zoom-choice" data-zoom="out" aria-label="Decrease text size" title="Decrease text size">A&minus;</button>
+            <button type="button" class="zoom-choice" data-zoom="reset" aria-label="Reset text size to default" title="Reset text size to default">100%</button>
+            <button type="button" class="zoom-choice" data-zoom="in" aria-label="Increase text size" title="Increase text size">A+</button>
+        </div>
+    </div>
 
     <main id="main">
-        <div class="notice"><strong>Prototype only.</strong> Accounts, device connections, and data collection are not active. The illustration below is not real EEG data.</div>
+        <div class="notice"><strong>Prototype only.</strong> Accounts, file analysis, and device connections are not available on this website. The signal preview below is illustrative, not a live EEG recording.</div>
 
         <section class="hero" id="overview">
             <div class="hero-copy">
@@ -38,14 +45,21 @@
                 </div>
                 <p class="hero-note">Designed for exploration. Grounded in responsible research.</p>
             </div>
-            <div class="signal-card" aria-label="Decorative illustration, not real EEG data">
-                <div class="signal-head"><span>THE NUROLAB PROJECT</span><span class="live-pill">CONCEPT VIEW</span></div>
-                <div class="signal-title">Making signals<br><strong>meaningful.</strong></div>
-                <svg viewBox="0 0 500 170" role="img" aria-label="Decorative signal waveform">
-                    <path class="grid-line" d="M0 42 H500 M0 85 H500 M0 128 H500"></path>
-                    <path class="wave-shadow" d="M0 88 L38 88 L49 82 L57 95 L65 78 L72 91 L90 88 L110 88 L120 71 L128 104 L137 58 L146 100 L156 86 L188 88 L201 80 L210 96 L219 67 L228 103 L238 85 L268 88 L279 77 L289 96 L298 48 L307 119 L317 71 L326 91 L352 88 L362 82 L372 96 L382 72 L391 102 L400 85 L428 88 L438 81 L448 94 L458 78 L468 90 L500 88"></path>
-                </svg>
-                <div class="signal-foot"><span>SCIENCE + CURIOSITY</span><span>01 / EXPLORE</span></div>
+            <div class="signal-card" aria-label="Illustrative EEG bands, not real measurements">
+                <div class="signal-head"><span>EEG SIGNAL PREVIEW</span><span class="live-pill">SIMULATION</span></div>
+                <div class="wave-wrap">
+                    <svg viewBox="0 0 400 90" aria-hidden="true">
+                        <path id="hero-wave" d="M0 45 L20 45 L30 37 L40 54 L50 40 L60 45 L80 45 L90 28 L100 57 L110 35 L120 45 L140 45 L150 38 L160 52 L170 31 L180 51 L190 45 L220 45 L230 36 L240 53 L250 24 L260 62 L270 36 L280 45 L310 45 L320 38 L330 52 L340 33 L350 48 L360 45 L400 45"></path>
+                    </svg>
+                </div>
+                <div class="bands">
+                    <div class="band"><span>Delta</span><span class="track"><span class="fill delta"></span></span><span>10%</span></div>
+                    <div class="band"><span>Theta</span><span class="track"><span class="fill theta"></span></span><span>15%</span></div>
+                    <div class="band"><span>Alpha</span><span class="track"><span class="fill alpha"></span></span><span>40%</span></div>
+                    <div class="band"><span>Beta</span><span class="track"><span class="fill beta"></span></span><span>25%</span></div>
+                    <div class="band"><span>Gamma</span><span class="track"><span class="fill gamma"></span></span><span>10%</span></div>
+                </div>
+                <p class="signal-caption">Illustrative values only &mdash; not a live session or diagnostic result.</p>
             </div>
         </section>
 
@@ -57,26 +71,17 @@
             <div class="cards">
                 <article class="card" id="devices">
                     <div class="card-top"><span class="icon" aria-hidden="true">&#9673;</span><span class="status">PLANNED</span></div>
-                    <h3>Connect a device</h3>
+                    <h3>Connect your device for live view</h3>
                     <p>Device pairing via Bluetooth or Wi-Fi is planned. Compatible devices and connection methods have not yet been confirmed.</p>
                     <button class="button button-disabled" type="button" disabled>Connect device <span aria-hidden="true">&rarr;</span></button>
                     <p class="card-caption">No devices connected</p>
                 </article>
                 <article class="card" id="data">
-                    <div class="card-top"><span class="icon icon-lilac" aria-hidden="true">&#8767;</span><span class="status">PREVIEW</span></div>
-                    <h3>Explore your data</h3>
-                    <p>Future visualizations may help you explore recorded signals and device information. No data or diagnostic results are available here.</p>
-                    <div class="empty-state"><span aria-hidden="true">&#9636;</span><div><strong>Nothing to show yet</strong><br><span>Data viewing is not available in this prototype.</span></div></div>
-                </article>
-                <article class="card" id="account">
-                    <div class="card-top"><span class="icon icon-peach" aria-hidden="true">&#9675;</span><span class="status">PLANNED</span></div>
-                    <h3>Your account</h3>
-                    <p>Account access is planned for a future release. This prototype does not accept or store personal information.</p>
-                    <div class="account-actions">
-                        <button class="button button-disabled" type="button" disabled>Sign in</button>
-                        <button class="button button-outline" type="button" disabled>Sign up</button>
-                    </div>
-                    <p class="card-caption">Account services are not available yet</p>
+                    <div class="card-top"><span class="icon icon-lilac" aria-hidden="true">&#8767;</span><span class="status">UNAVAILABLE</span></div>
+                    <h3>Upload a data file</h3>
+                    <p>File uploads and EEG analysis are not available on this website.</p>
+                    <button class="button button-disabled" type="button" disabled>Analyze recording</button>
+                    <p class="card-caption">Accounts and file analysis are not available yet</p>
                 </article>
             </div>
         </section>
@@ -87,6 +92,17 @@
             <a class="text-link" href="https://github.com/Jalte-Diye-Foundation/NuroLab">Explore the research <span aria-hidden="true">&nearr;</span></a>
         </section>
     </main>
-    <footer><span><strong>nurolab</strong> &nbsp; / &nbsp; A Jalte Diye Foundation initiative</span><a href="https://jaltediyefoundation.org/">Visit the foundation <span aria-hidden="true">&nearr;</span></a></footer>
+    <footer class="site-footer">
+        <div class="footer-info">
+            <span>A Jalte Diye Foundation initiative</span>
+            <nav class="footer-links" aria-label="More about Nurolab">
+                <a href="https://github.com/Jalte-Diye-Foundation/NuroLab">Nurolab on GitHub</a>
+                <a href="https://reallyrealeducation.org/Nurolab.html">About Nurolab</a>
+                <a href="https://jaltediyefoundation.org/">Visit the foundation</a>
+            </nav>
+        </div>
+        <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
+    </footer>
+    <script src="web/assets/signal.js" defer></script>
 </body>
 </html>
