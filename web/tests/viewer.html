@@ -524,6 +524,12 @@
                     const canvas = doc.querySelector("#viewer-channels canvas");
                     check(aligned && Math.abs(canvas.getBoundingClientRect().width - viewer.getBoundingClientRect().width) < 1 &&
                         viewer.scrollWidth <= viewer.clientWidth, `Recording analysis and signal use the available width at ${width}px`);
+                    const duration = doc.querySelector("#cluster-duration").getBoundingClientRect();
+                    const groupButton = doc.querySelector("#cluster-button").getBoundingClientRect();
+                    const durationLabel = doc.querySelector('label[for="cluster-duration"]').getBoundingClientRect();
+                    check(Math.abs(duration.bottom - groupButton.bottom) < 1 && groupButton.left >= duration.right &&
+                        durationLabel.bottom <= Math.min(duration.top, groupButton.top),
+                        `Grouping button aligns beside the duration input at ${width}px`);
                 }
                 frame.style.width = "";
                 doc.querySelector("#cluster-button").click();

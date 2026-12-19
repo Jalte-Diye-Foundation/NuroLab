@@ -105,8 +105,8 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .viewer-inputs .viewer-upload { gap: 8px; padding: 0 9px; }
 .viewer-field { display: grid; gap: 8px; min-width: 0; }
 .viewer-field label, .viewer-controls label { font-size: 13px; font-weight: 700; }
-.viewer-field input { max-width: 100%; padding: 9px; border: 1px solid #b8c9d6; border-radius: 8px; color: inherit; font: inherit; font-size: 13px; }
-.viewer-field input[type="number"] { width: 80px; }
+.viewer-field input, .cluster-controls input { max-width: 100%; padding: 9px; border: 1px solid #b8c9d6; border-radius: 8px; color: inherit; font: inherit; font-size: 13px; }
+.viewer-field input[type="number"], .cluster-controls input[type="number"] { width: 80px; }
 .viewer-help, .viewer-status, .viewer-meta { color: #526473; font-size: 12px; line-height: 1.6; }
 .viewer-help { margin: 12px 0; }
 .viewer-status { margin: 18px 0 0; }
@@ -129,6 +129,8 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .viewer-analysis-controls select { max-width: 100%; padding: 9px; border: 1px solid #b8c9d6; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 13px; }
 .viewer-analysis-controls .button { min-height: 38px; cursor: pointer; }
 .viewer-analysis-controls .button:disabled { opacity: .6; cursor: wait; }
+.cluster-controls { display: grid; grid-template-columns: 80px minmax(0, max-content); align-items: end; gap: 8px 10px; }
+.cluster-controls label { grid-column: 1 / -1; }
 .analysis-confirm { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; line-height: 1.5; }
 .analysis-confirm input { margin: 2px 0 0; }
 .viewer-analysis .viewer-status:empty { display: none; }
