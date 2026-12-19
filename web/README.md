@@ -21,6 +21,17 @@ visible value ranges and units are shown. EDF/BDF channels retain their own
 sampling rates and physical units; annotation channels are omitted.
 Discontinuous EDF+/BDF+ is not supported.
 
+For a tutorial, choose **Load sample EDF** or download the sample from the
+viewer card. It is an original, mathematically generated 32-second,
+two-channel signal sampled at 256 Hz, not a person's recording or real EEG.
+The first and second halves use different synthetic frequency mixtures to
+demonstrate interval comparison and grouping. The sample is fetched from this
+site; user-selected files are still read locally and never uploaded. Usage
+permission for this sample is in `assets/nurolab-synthetic-demo-license.txt`.
+To try the comparison, select Synthetic Fp1 and compare 0–16 seconds with
+16–32 seconds. Serve the page over HTTP(S) to load the sample; browsers may
+block fetching it when opening the page directly as a `file:` URL.
+
 CSV files must be comma-separated, with a header and at least two numeric
 sample rows. Each signal column is a channel. A trailing empty header caused
 by an extra comma is accepted when it has no data. An optional column named
@@ -38,8 +49,9 @@ limited to 64 channels and 16 million values.
 
 The viewer can calculate relative EEG band power for one explicitly selected
 channel across the recording. The user must confirm that it contains consecutive,
-uniformly sampled raw EEG and that its sampling rate is correct. The rate must
-be above 90 Hz and at most 4096 Hz, with at least four seconds of data. Estimates
+uniformly sampled raw EEG (or the synthetic tutorial sample) and that its
+sampling rate is correct. The rate must be above 90 Hz and at most 4096 Hz, with
+at least four seconds of data. Estimates
 use Welch's method with periodic Hann windows, per-window mean removal, four-second
 windows, 50% overlap, and zero-padding to a power of two. Incomplete final windows
 are omitted. The summed spectral bins are normalized across delta 0.5–4 Hz,

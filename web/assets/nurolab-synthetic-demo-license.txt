@@ -1,0 +1,10 @@
+Nurolab synthetic EDF tutorial sample
+
+The file nurolab-synthetic-demo.edf was generated from mathematical signals for
+this tutorial. It is not a recording of a person and contains no third-party
+recording data.
+
+Permission is granted to use, copy, modify, and redistribute this sample for
+any purpose, with or without attribution. The sample is provided as-is, without
+warranty. It is not real EEG and is not suitable for diagnosis, clinical use,
+or evaluating medical devices.

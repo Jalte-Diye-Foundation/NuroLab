@@ -3,6 +3,7 @@
 
     const fileInput = document.querySelector("#recording-file");
     const chooseButton = document.querySelector("#choose-recording");
+    const sampleButton = document.querySelector("#load-sample");
     const viewer = document.querySelector("#recording-viewer");
     const rateInput = document.querySelector("#csv-rate");
     const status = document.querySelector("#viewer-status");
@@ -691,8 +692,15 @@
         content.hidden = true;
         channelContainer.replaceChildren();
         status.classList.remove("error");
-        status.textContent = "Reading recording locally...";
+        status.textContent = file ? "Reading recording locally..." : "Loading synthetic sample from this website...";
         try {
+            if (!file) {
+                const response = await fetch("web/assets/nurolab-synthetic-demo.edf");
+                if (!response.ok) throw new Error(`Could not download the synthetic sample (HTTP ${response.status}).`);
+                const sample = await response.arrayBuffer();
+                if (currentLoad !== loadId) return;
+                file = new File([sample], "nurolab-synthetic-demo.edf", { type: "application/octet-stream" });
+            }
             const extension = file.name.split(".").pop().toLowerCase();
             if (!["csv", "edf", "bdf"].includes(extension)) throw new Error("Choose an EDF, BDF, or CSV file.");
             if (file.size > (extension === "csv" ? 20 : 128) * 1024 * 1024) throw new Error("The file exceeds the supported size limit.");
@@ -818,6 +826,12 @@
         viewer.scrollIntoView({ block: "start" });
         loadRecording(selectedFile);
     });
+    sampleButton.addEventListener("click", () => {
+        selectedFile = null;
+        viewer.hidden = false;
+        viewer.scrollIntoView({ block: "start" });
+        loadRecording(null);
+    });
     rateInput.addEventListener("change", () => {
         if (selectedFile && selectedFile.name.toLowerCase().endsWith(".csv")) loadRecording(selectedFile);
     });
@@ -862,8 +876,8 @@
         const run = analysisRun;
         try {
             if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before analyzing this recording.");
-            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel to analyze.");
-            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG and the rate is correct.");
+            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel or sample channel to analyze.");
+            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG or the synthetic tutorial sample and the rate is correct.");
             const channel = recording.channels[Number(analysisChannel.value)];
             if (!channel) throw new Error("Select a valid EEG channel.");
             analysisButton.disabled = true;
@@ -907,8 +921,8 @@
         try {
             if (selectionGroup !== null) throw new Error("Finish or cancel graph selection before comparing intervals.");
             if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before comparing intervals.");
-            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel to compare.");
-            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG and the rate is correct.");
+            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel or sample channel to compare.");
+            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG or the synthetic tutorial sample and the rate is correct.");
             const channel = recording.channels[Number(analysisChannel.value)];
             if (!channel) throw new Error("Select a valid EEG channel.");
             if (!Number.isFinite(channel.rate) || channel.rate <= 90 || channel.rate > 4096) {
@@ -984,8 +998,8 @@
         const run = clusterRun;
         try {
             if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before grouping intervals.");
-            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel to group.");
-            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG and the rate is correct.");
+            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel or sample channel to group.");
+            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG or the synthetic tutorial sample and the rate is correct.");
             const channel = recording.channels[Number(analysisChannel.value)];
             if (!channel) throw new Error("Select a valid EEG channel.");
             if (!Number.isFinite(channel.rate) || channel.rate <= 90 || channel.rate > 4096) {

@@ -103,6 +103,8 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .viewer-upload { cursor: pointer; }
 .viewer-inputs { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .viewer-inputs .viewer-upload { gap: 8px; padding: 0 9px; }
+.sample-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.sample-actions .button { min-height: 38px; }
 .viewer-field { display: grid; gap: 8px; min-width: 0; }
 .viewer-field label, .viewer-controls label { font-size: 13px; font-weight: 700; }
 .viewer-field input, .cluster-controls input { max-width: 100%; padding: 9px; border: 1px solid #b8c9d6; border-radius: 8px; color: inherit; font: inherit; font-size: 13px; }
