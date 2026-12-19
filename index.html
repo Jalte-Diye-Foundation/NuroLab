@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=12">
+    <link rel="stylesheet" href="web/assets/style.css?v=13">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -30,7 +30,7 @@
     </header>
 
     <main id="main">
-        <div class="notice"><strong>Prototype only.</strong> Accounts, file analysis, and device connections are not available. You can view recordings locally in your browser. The signal preview below is illustrative, not a live EEG recording.</div>
+        <div class="notice"><strong>Prototype only.</strong> Accounts and device connections are not available. You can view and analyze recordings locally in your browser. The signal preview below is illustrative, not a live EEG recording.</div>
 
         <section class="hero" id="overview">
             <div class="hero-copy">
@@ -79,7 +79,7 @@
                     <h3>View a recording</h3>
                     <p>Explore recorded EDF, BDF, or CSV signals by channel. Your file stays in your browser.</p>
                     <button class="button button-primary viewer-upload" id="choose-recording" type="button">Upload EEG or CSV file <span aria-hidden="true">&rarr;</span></button>
-                    <p class="card-caption">Recorded playback only; no analysis or device connection</p>
+                    <p class="card-caption">Recorded playback and research-only analysis; no device connection</p>
                 </article>
             </div>
         </section>
@@ -114,6 +114,22 @@
                     </div>
                     <p class="viewer-help" id="viewer-explanation">Each channel is automatically scaled to the visible window. Not for diagnosis.</p>
                     <p class="viewer-help" id="viewer-window"></p>
+                    <section class="viewer-analysis" aria-labelledby="analysis-title">
+                        <h3 id="analysis-title">EEG band power</h3>
+                        <p class="viewer-help">Analyze one raw EEG channel across the recording. Select a channel with a known, correct sampling rate; do not select markers or derived features. No artifacts are removed.</p>
+                        <div class="viewer-analysis-controls">
+                            <label for="analysis-channel">Raw EEG channel</label>
+                            <select id="analysis-channel"><option value="">Select a channel</option></select>
+                            <button class="button button-primary" id="analysis-button" type="button">Analyze EEG</button>
+                        </div>
+                        <label class="analysis-confirm"><input id="analysis-confirm" type="checkbox"> I confirm these are consecutive, uniformly sampled raw EEG values and the sampling rate is correct.</label>
+                        <p class="viewer-status" id="analysis-status" role="status" aria-live="polite"></p>
+                        <div id="analysis-output" hidden>
+                            <p class="viewer-help" id="analysis-summary"></p>
+                            <div class="bands" id="analysis-bands"></div>
+                            <p class="viewer-help">Relative power within 0.5–45 Hz only: delta 0.5–4, theta 4–8, alpha 8–13, beta 13–30, gamma 30–45 Hz. Not a diagnosis or measure of mental health. Noise and artifacts affect these estimates.</p>
+                        </div>
+                    </section>
                     <div id="viewer-channels" class="viewer-channels" aria-label="Recorded signal channels"></div>
                 </div>
             </div>
@@ -138,6 +154,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=4" defer></script>
+    <script src="web/assets/viewer.js?v=5" defer></script>
 </body>
 </html>

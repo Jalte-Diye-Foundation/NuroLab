@@ -121,6 +121,17 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .viewer-channel-info { min-width: 0; color: #526473; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .viewer-channel-info strong { display: block; color: #183750; font-size: 13px; }
 .viewer-channel canvas { display: block; width: 100%; height: 85px; border-radius: 4px; background: #f7fafc; }
+.viewer-analysis { margin-top: 20px; padding: 18px; border: 1px solid #dce5ec; border-radius: 8px; }
+.viewer-analysis h3 { margin: 0; font-size: 16px; }
+.viewer-analysis-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.viewer-analysis-controls label, .analysis-confirm { font-size: 12px; font-weight: 600; }
+.viewer-analysis-controls select { max-width: 100%; padding: 9px; border: 1px solid #b8c9d6; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 13px; }
+.viewer-analysis-controls .button { min-height: 38px; cursor: pointer; }
+.viewer-analysis-controls .button:disabled { opacity: .6; cursor: wait; }
+.analysis-confirm { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; line-height: 1.5; }
+.analysis-confirm input { margin: 2px 0 0; }
+.viewer-analysis .viewer-status:empty { display: none; }
+.viewer-analysis .bands { max-width: 500px; }
 .research-note { display: flex; align-items: center; gap: 20px; margin-bottom: 60px; padding: 26px; border: 1px solid #e7dfd2; border-radius: 12px; background: #fff; }
 .research-icon { display: grid; place-items: center; flex: 0 0 37px; height: 37px; border: 1px solid #a9c6db; border-radius: 50%; font-family: Georgia, serif; font-size: 19px; }
 .research-note .eyebrow { margin-bottom: 7px; }

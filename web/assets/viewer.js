@@ -15,9 +15,20 @@
     const windowOutput = document.querySelector("#viewer-window");
     const explanation = document.querySelector("#viewer-explanation");
     const channelContainer = document.querySelector("#viewer-channels");
+    const analysisChannel = document.querySelector("#analysis-channel");
+    const analysisConfirm = document.querySelector("#analysis-confirm");
+    const analysisButton = document.querySelector("#analysis-button");
+    const analysisStatus = document.querySelector("#analysis-status");
+    const analysisOutput = document.querySelector("#analysis-output");
+    const analysisSummary = document.querySelector("#analysis-summary");
+    const analysisBands = document.querySelector("#analysis-bands");
     const maxValues = 16000000;
     const maxChannels = 64;
     const windowSeconds = 5;
+    const frequencyBands = [
+        ["Delta", 0.5, 4], ["Theta", 4, 8], ["Alpha", 8, 13],
+        ["Beta", 13, 30], ["Gamma", 30, 45],
+    ];
     let recording = null;
     let position = 0;
     let playing = false;
@@ -26,6 +37,100 @@
     let frameId = 0;
     let loadId = 0;
     let selectedFile = null;
+    let analysisRun = 0;
+
+    function resetAnalysis() {
+        analysisRun += 1;
+        analysisButton.disabled = false;
+        analysisOutput.hidden = true;
+        analysisStatus.textContent = "";
+        analysisStatus.classList.remove("error");
+    }
+
+    function fft(real, imaginary) {
+        const n = real.length;
+        for (let i = 1, j = 0; i < n; i += 1) {
+            let bit = n >> 1;
+            while (j & bit) { j ^= bit; bit >>= 1; }
+            j ^= bit;
+            if (i < j) {
+                [real[i], real[j]] = [real[j], real[i]];
+                [imaginary[i], imaginary[j]] = [imaginary[j], imaginary[i]];
+            }
+        }
+        for (let length = 2; length <= n; length *= 2) {
+            const angle = -2 * Math.PI / length;
+            const stepReal = Math.cos(angle);
+            const stepImaginary = Math.sin(angle);
+            for (let start = 0; start < n; start += length) {
+                let factorReal = 1;
+                let factorImaginary = 0;
+                for (let i = 0; i < length / 2; i += 1) {
+                    const even = start + i;
+                    const odd = even + length / 2;
+                    const oddReal = real[odd] * factorReal - imaginary[odd] * factorImaginary;
+                    const oddImaginary = real[odd] * factorImaginary + imaginary[odd] * factorReal;
+                    real[odd] = real[even] - oddReal;
+                    imaginary[odd] = imaginary[even] - oddImaginary;
+                    real[even] += oddReal;
+                    imaginary[even] += oddImaginary;
+                    const nextReal = factorReal * stepReal - factorImaginary * stepImaginary;
+                    factorImaginary = factorReal * stepImaginary + factorImaginary * stepReal;
+                    factorReal = nextReal;
+                }
+            }
+        }
+    }
+
+    async function bandPower(channel, run) {
+        const rate = channel.rate;
+        if (!Number.isFinite(rate) || rate <= 90 || rate > 4096) {
+            throw new Error("The channel sampling rate must be greater than 90 and at most 4096 Hz.");
+        }
+        if (channel.values.length < Math.ceil(rate * 4)) {
+            throw new Error("At least four seconds of samples are required.");
+        }
+        const size = Math.round(rate * 4);
+        const step = size - Math.floor(size / 2);
+        let fftSize = 1;
+        while (fftSize < size) fftSize *= 2;
+        const real = new Float64Array(fftSize);
+        const imaginary = new Float64Array(fftSize);
+        const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / size));
+        const powers = frequencyBands.map(() => 0);
+        let segments = 0;
+        for (let start = 0; start + size <= channel.values.length; start += step) {
+            const origin = channel.values[start];
+            let mean = 0;
+            for (let i = 0; i < size; i += 1) mean += channel.values[start + i] - origin;
+            mean /= size;
+            real.fill(0);
+            imaginary.fill(0);
+            for (let i = 0; i < size; i += 1) real[i] = (channel.values[start + i] - origin - mean) * window[i];
+            fft(real, imaginary);
+            for (let bin = 1; bin <= fftSize / 2; bin += 1) {
+                const frequency = bin * rate / fftSize;
+                if (frequency > 45) break;
+                const index = frequencyBands.findIndex(([, low, high]) =>
+                    frequency >= low && (high === 45 ? frequency <= high : frequency < high));
+                if (index !== -1) powers[index] += real[bin] ** 2 + imaginary[bin] ** 2;
+            }
+            segments += 1;
+            if (segments % 8 === 0) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                if (run !== analysisRun) return null;
+            }
+        }
+        const total = powers.reduce((sum, power) => sum + power, 0);
+        if (!Number.isFinite(total) || total <= 0) throw new Error("No usable power was found between 0.5 and 45 Hz.");
+        const tenths = powers.map(power => power / total * 1000);
+        const rounded = tenths.map(Math.floor);
+        const remaining = 1000 - rounded.reduce((sum, value) => sum + value, 0);
+        const order = tenths.map((value, index) => ({ index, fraction: value - rounded[index] }))
+            .sort((a, b) => b.fraction - a.fraction);
+        for (let i = 0; i < remaining; i += 1) rounded[order[i].index] += 1;
+        return { rounded, segments, coveredSamples: (segments - 1) * step + size };
+    }
 
     function number(value, description) {
         if (typeof value !== "string" || value.trim() === "" || !Number.isFinite(Number(value))) {
@@ -344,6 +449,9 @@
     async function loadRecording(file) {
         const currentLoad = ++loadId;
         pause();
+        resetAnalysis();
+        analysisConfirm.checked = false;
+        analysisChannel.replaceChildren(new Option("Select a channel", ""));
         recording = null;
         content.hidden = true;
         channelContainer.replaceChildren();
@@ -378,7 +486,9 @@
             explanation.textContent = recording.sampleOnly
                 ? "Browse by sample number. Enter the sampling rate to enable timed playback. Values may be raw signals or derived features; the file determines their meaning."
                 : "Recorded playback at 1× speed. Each channel is automatically scaled to the visible window; values and units are shown beside each trace. Not for diagnosis.";
-            recording.channels.forEach(channel => {
+            recording.channels.forEach((channel, index) => {
+                const option = new Option(channel.label, String(index));
+                analysisChannel.add(option);
                 const row = document.createElement("div");
                 row.className = "viewer-channel";
                 const info = document.createElement("div");
@@ -418,6 +528,54 @@
     });
     rateInput.addEventListener("change", () => {
         if (selectedFile && selectedFile.name.toLowerCase().endsWith(".csv")) loadRecording(selectedFile);
+    });
+
+    analysisChannel.addEventListener("change", () => {
+        resetAnalysis();
+        analysisConfirm.checked = false;
+    });
+    analysisConfirm.addEventListener("change", resetAnalysis);
+    analysisButton.addEventListener("click", async () => {
+        resetAnalysis();
+        const run = analysisRun;
+        try {
+            if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before analyzing this recording.");
+            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel to analyze.");
+            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG and the rate is correct.");
+            const channel = recording.channels[Number(analysisChannel.value)];
+            if (!channel) throw new Error("Select a valid EEG channel.");
+            analysisButton.disabled = true;
+            analysisStatus.textContent = "Analyzing locally...";
+            const result = await bandPower(channel, run);
+            if (run !== analysisRun || !result) return;
+            analysisBands.replaceChildren();
+            frequencyBands.forEach(([name], index) => {
+                const band = document.createElement("div");
+                band.className = "band";
+                const label = document.createElement("span");
+                label.textContent = name;
+                const track = document.createElement("span");
+                track.className = "track";
+                const fill = document.createElement("span");
+                fill.className = `fill ${name.toLowerCase()}`;
+                const percentage = result.rounded[index] / 10;
+                fill.style.width = `${percentage}%`;
+                track.append(fill);
+                const value = document.createElement("span");
+                value.textContent = `${percentage.toFixed(1)}%`;
+                band.append(label, track, value);
+                analysisBands.append(band);
+            });
+            analysisSummary.textContent = `${channel.label} · ${Number(channel.rate.toPrecision(6))} Hz · Welch: ${result.segments} overlapping four-second windows · analyzed ${formatTime(result.coveredSamples / channel.rate)} of ${formatTime(channel.values.length / channel.rate)} (complete windows only)`;
+            analysisOutput.hidden = false;
+            analysisStatus.textContent = "Analysis complete.";
+        } catch (error) {
+            if (run !== analysisRun) return;
+            analysisStatus.classList.add("error");
+            analysisStatus.textContent = `Unable to analyze: ${error.message}`;
+        } finally {
+            if (run === analysisRun) analysisButton.disabled = false;
+        }
     });
 
     playButton.addEventListener("click", () => {

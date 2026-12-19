@@ -8,14 +8,14 @@ This setup is not suitable for public deployment.
 
 The GitHub Pages site uses the repository-root `index.html` and the shared
 assets in `web/assets/`. It is a static preview: accounts, server uploads,
-analysis, and device connections are unavailable there. The Django template in
+and device connections are unavailable there. The Django template in
 `web/templates/index.html` is only rendered by the local Django application.
 
 ## Public recording viewer
 
 The public page can display locally selected continuous EDF/EDF+, BDF/BDF+,
 and CSV recordings. Files are read in the browser, not uploaded or saved by the
-page. Playback shows recorded signals, not a live device or analysis; channel
+page. Playback shows recorded signals, not a live device; channel
 traces are automatically scaled to the visible five-second window and their
 visible value ranges and units are shown. EDF/BDF channels retain their own
 sampling rates and physical units; annotation channels are omitted.
@@ -35,6 +35,17 @@ CSV values are displayed in their original units, which the viewer cannot infer.
 The viewer cannot determine whether values are raw signals or derived features.
 Maximum file size is 128 MiB for EDF/BDF and 20 MiB for CSV. Recordings are
 limited to 64 channels and 16 million values.
+
+The viewer can calculate relative EEG band power for one explicitly selected
+channel across the recording. The user must confirm that it contains consecutive,
+uniformly sampled raw EEG and that its sampling rate is correct. The rate must
+be above 90 Hz and at most 4096 Hz, with at least four seconds of data. Estimates
+use Welch's method with periodic Hann windows, per-window mean removal, four-second
+windows, 50% overlap, and zero-padding to a power of two. Incomplete final windows
+are omitted. The summed spectral bins are normalized across delta 0.5–4 Hz,
+theta 4–8 Hz, alpha 8–13 Hz, beta 13–30 Hz, and gamma 30–45 Hz; upper boundaries
+are exclusive except 45 Hz. The percentages describe only the 0.5–45 Hz range.
+They are not diagnostic, and no artifact removal is performed.
 
 ## Setup on Windows
 

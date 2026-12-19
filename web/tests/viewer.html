@@ -41,6 +41,29 @@
                 input.dispatchEvent(new Event("change", { bubbles: true }));
                 return changed;
             }
+            function analyze() {
+                return new Promise((resolve, reject) => {
+                    const output = doc.querySelector("#analysis-status");
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out analyzing the file"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (output.textContent && output.textContent !== "Analyzing locally...") {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(output.textContent);
+                        }
+                    });
+                    observer.observe(output, { childList: true });
+                    doc.querySelector("#analysis-button").click();
+                });
+            }
+            function selectChannel() {
+                const select = doc.querySelector("#analysis-channel");
+                select.value = "0";
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+            }
             function edf() {
                 const pad = (value, length) => String(value).padEnd(length, " ");
                 let header = pad("0", 8) + pad("", 80) + pad("", 80) + pad("", 8) + pad("", 8) +
@@ -143,6 +166,56 @@
                 discontinuous.set(new TextEncoder().encode("EDF+D"), 192);
                 check((await open("discontinuous.edf", discontinuous)).includes("Discontinuous"), "Discontinuous EDF is rejected");
                 check((await open("bad.edf", "bad")).includes("incomplete"), "Truncated EDF is rejected");
+                const rateInput = doc.querySelector("#csv-rate");
+                const confirm = doc.querySelector("#analysis-confirm");
+                rateInput.value = "";
+                await open("unknown.csv", "Fp1\n1\n2\n");
+                check((await analyze()).includes("sampling rate"), "Analysis requires a known sampling rate");
+                rateInput.value = "80";
+                await open("slow.csv", `Fp1\n${Array(400).fill("1").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                check((await analyze()).includes("greater than 90"), "Analysis rejects insufficient sample rates");
+                rateInput.value = "250";
+                await open("short.csv", `Fp1\n${Array(750).fill("1").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                check((await analyze()).includes("four seconds"), "Analysis rejects short recordings");
+                await open("constant.csv", `Fp1\n${Array(1000).fill("3.14").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                check((await analyze()).includes("No usable power"), "Analysis rejects constant data");
+                const samples = ["Fp1"];
+                for (let i = 0; i < 2550; i += 1) {
+                    const t = i / 250;
+                    samples.push(String(Math.sin(2 * Math.PI * 10 * t) + 0.7 * Math.cos(2 * Math.PI * 6 * t) +
+                        0.4 * Math.sin(2 * Math.PI * 22 * t) + 0.23 * Math.cos(2 * Math.PI * 38 * t) + 0.3 * Math.sin(2 * Math.PI * 2 * t)));
+                }
+                await open("mixed.csv", samples.join("\n"));
+                check((await analyze()).includes("Select a raw EEG channel"), "Analysis requires an explicit channel");
+                selectChannel();
+                check((await analyze()).includes("Confirm"), "Analysis requires confirmation of raw uniform EEG");
+                confirm.click();
+                check((await analyze()) === "Analysis complete.", "Band analysis completes");
+                const percentages = [...doc.querySelectorAll("#analysis-bands .band > span:last-child")]
+                    .map(element => Number.parseFloat(element.textContent));
+                const scipyReference = [5.0198, 27.33, 55.7756, 8.9241, 2.9505];
+                check(percentages.length === 5 && percentages.every((value, i) => Math.abs(value - scipyReference[i]) < 0.11), "Mixed-frequency percentages match SciPy Welch");
+                check(Math.abs(percentages.reduce((a, b) => a + b, 0) - 100) < 1e-8, "Band percentages total 100%");
+                check(doc.querySelector("#analysis-summary").textContent.includes("analyzed 0:10.0 of 0:10.2"), "Analysis reports the actual covered interval");
+                selectChannel();
+                check(doc.querySelector("#analysis-output").hidden && !confirm.checked, "Changing channels clears the previous result and confirmation");
+                const longSignal = ["Fp1,Cz"];
+                for (let i = 0; i < 6250; i += 1) longSignal.push(`${Math.sin(2 * Math.PI * 10 * i / 250)},${Math.sin(2 * Math.PI * 6 * i / 250)}`);
+                await open("long.csv", longSignal.join("\n"));
+                selectChannel();
+                confirm.click();
+                doc.querySelector("#analysis-button").click();
+                const channelSelect = doc.querySelector("#analysis-channel");
+                channelSelect.value = "1";
+                channelSelect.dispatchEvent(new Event("change", { bubbles: true }));
+                await new Promise(resolve => setTimeout(resolve, 50));
+                check(doc.querySelector("#analysis-output").hidden && !doc.querySelector("#analysis-status").textContent, "Changing channels cancels an in-progress analysis");
                 results.textContent = checks.join("\n") + "\nAll tests passed.";
                 results.dataset.result = "passed";
             } catch (error) {
