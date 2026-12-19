@@ -35,6 +35,7 @@
     const compareBands = document.querySelector("#compare-bands");
     const compareFeatures = document.querySelector("#compare-features");
     const compareDifferenceScale = document.querySelector("#compare-difference-scale");
+    const clusterDuration = document.querySelector("#cluster-duration");
     const clusterButton = document.querySelector("#cluster-button");
     const clusterStatus = document.querySelector("#cluster-status");
     const clusterOutput = document.querySelector("#cluster-output");
@@ -832,6 +833,7 @@
         resetComparison();
         resetClustering();
     });
+    clusterDuration.addEventListener("input", resetClustering);
     intervalInputs.forEach(input => input.addEventListener("input", () => {
         resetComparison();
         if (selectionGroup !== null) {
@@ -989,10 +991,19 @@
             if (!Number.isFinite(channel.rate) || channel.rate <= 90 || channel.rate > 4096) {
                 throw new Error("The channel sampling rate must be greater than 90 and at most 4096 Hz.");
             }
-            const size = 2 * Math.round(channel.rate * 4);
+            const duration = number(clusterDuration.value, "interval duration");
+            if (duration < 4) throw new Error("Interval duration must be at least 4 seconds.");
+            const size = Math.max(Math.ceil(channel.rate * 4), Math.round(channel.rate * duration));
             const count = Math.floor(channel.values.length / size);
-            if (count < 4) throw new Error("At least four complete eight-second intervals are required.");
-            if (count > 1000) throw new Error("This recording has more than 1,000 intervals; use a shorter recording.");
+            if (count < 4) {
+                const maxDuration = Math.floor(channel.values.length / 4) / channel.rate;
+                if (maxDuration < 4) throw new Error("At least four complete intervals of 4 seconds are required; use a longer recording.");
+                throw new Error(`At least four complete intervals are required; choose a duration no longer than approximately ${Number(maxDuration.toFixed(6))} seconds.`);
+            }
+            if (count > 1000) {
+                const minDuration = (Math.floor(channel.values.length / 1001) + 1) / channel.rate;
+                throw new Error(`This recording has more than 1,000 intervals; increase the duration to at least approximately ${Number(minDuration.toFixed(6))} seconds.`);
+            }
             clusterButton.disabled = true;
             clusterStatus.textContent = "Grouping locally...";
             const shares = [];
@@ -1064,7 +1075,8 @@
             });
             const smallShares = shares.flat().filter(share => share < 0.000001).length;
             const remainder = Number(((channel.values.length - count * size) / channel.rate).toFixed(6));
-            clusterSummary.textContent = `${channel.label} · ${Number(channel.rate.toPrecision(6))} Hz · ${count} intervals: group 1 has ${counts[0]}, group 2 has ${counts[1]}. ${remainder} s at the end omitted. ${smallShares} band shares were below the offset.`;
+            const actualDuration = Number((size / channel.rate).toFixed(6));
+            clusterSummary.textContent = `${channel.label} · ${Number(channel.rate.toPrecision(6))} Hz · ${count} intervals of ${actualDuration} s after sample rounding: group 1 has ${counts[0]}, group 2 has ${counts[1]}. ${remainder} s at the end omitted. ${smallShares} band shares were below the offset.`;
             clusterOutput.hidden = false;
             clusterStatus.textContent = "Grouping complete.";
         } catch (error) {

@@ -93,11 +93,15 @@ fields; canceling an unfinished selection restores the previous times. The
 four-second minimum and sample rounding still apply.
 
 The exploratory grouping feature uses the selected, confirmed channel and
-requires at least four complete non-overlapping intervals, each approximately
-eight seconds (twice the sample-rounded four-second Welch window). At most 1,000
-intervals are accepted; a trailing partial interval is omitted. Each interval
-uses the same Welch band-power method as above. If an interval has no usable
-power, grouping stops and identifies it rather than silently dropping it.
+requires 4 to 1,000 complete non-overlapping intervals. The editable duration
+defaults to four seconds and must be at least four seconds; the valid upper
+duration depends on the selected channel's length. Durations are rounded to
+samples, with at least four seconds of samples per interval. A trailing partial
+interval is omitted. Each interval uses the same Welch band-power method as
+above, omitting any samples not covered by complete Welch windows. A four-second
+interval uses only one window, so it has no averaging across windows. If an
+interval has no usable power, grouping stops and identifies it rather than
+silently dropping it.
 
 The five unrounded shares have 0.000001 added to each before taking logarithms
 and subtracting their mean (CLR). The offset makes zero shares usable but can
@@ -107,7 +111,8 @@ training labels. Group averages are arithmetic means of the original shares.
 Grouping forces a split even if it is not meaningful; labels are arbitrary and
 cannot identify experimental conditions or health states. Artifacts can drive
 the results. The group timeline displays equal-width interval assignments in
-recording order, and group band bars use a 0–100% scale. Group 2 minus group 1
+recording order, with magenta for group 1 and teal for group 2; group band bars
+use a 0–100% scale. Group 2 minus group 1
 is calculated from the displayed rounded percentages and uses an independently
 scaled, zero-centered difference chart. Identical compositions,
 empty clusters, and failure to converge are reported as errors. This is

@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=23">
+    <link rel="stylesheet" href="web/assets/style.css?v=24">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -185,13 +185,16 @@
                         </div>
                         <div class="interval-comparison">
                             <h4>Explore similar intervals</h4>
-                            <p class="viewer-help">Using the selected channel and confirmation above, group consecutive eight-second intervals by their five-band composition. This needs at least four complete intervals and runs locally.</p>
+                            <p class="viewer-help" id="cluster-duration-help">Group consecutive intervals by their five-band composition using the selected channel and confirmation above. Choose at least 4 seconds; the channel must contain 4 to 1,000 complete intervals. A 4-second interval uses one spectral window, with no averaging across windows. Longer intervals may require more processing. Grouping runs locally.</p>
                             <p class="viewer-help">The algorithm forces two groups even when no meaningful difference exists. Group numbers are arbitrary: they do not identify eyes-open, eyes-closed, emotions, or medical conditions. Noise and artifacts can drive the grouping.</p>
-                            <div class="viewer-analysis-controls"><button class="button button-primary" id="cluster-button" type="button">Group similar intervals</button></div>
+                            <div class="viewer-analysis-controls">
+                                <div class="viewer-field"><label for="cluster-duration">Interval duration (seconds)</label><input id="cluster-duration" type="number" min="4" step="any" value="4" aria-describedby="cluster-duration-help"></div>
+                                <button class="button button-primary" id="cluster-button" type="button">Group similar intervals</button>
+                            </div>
                             <p class="viewer-status" id="cluster-status" role="status" aria-live="polite"></p>
                             <div id="cluster-output" hidden>
                                 <p class="viewer-help" id="cluster-summary"></p>
-                                <p class="viewer-help">Band bars use the same 0–100% scale. Purple is group 1; teal is group 2. Group 2 minus group 1 uses an adaptive centered scale: red means an increase, blue a decrease. Nonzero changes too small to see get a minimum-size marker. Do not compare difference-bar lengths across tables. Colors indicate direction, not a better or worse result. Scroll the table sideways if needed.</p>
+                                <p class="viewer-help">Band bars use the same 0–100% scale. Magenta is group 1; teal is group 2. Group 2 minus group 1 uses an adaptive centered scale: red means an increase, blue a decrease. Nonzero changes too small to see get a minimum-size marker. Do not compare difference-bar lengths across tables. Colors indicate direction, not a better or worse result. Scroll the table sideways if needed.</p>
                                 <p class="viewer-help" id="cluster-difference-scale"></p>
                                 <div class="comparison-table-wrap">
                                     <table class="comparison-table feature-table">
@@ -243,6 +246,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=13" defer></script>
+    <script src="web/assets/viewer.js?v=14" defer></script>
 </body>
 </html>

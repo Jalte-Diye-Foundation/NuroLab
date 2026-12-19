@@ -102,6 +102,11 @@
                     field.dispatchEvent(new Event("input", { bubbles: true }));
                 });
             }
+            function setClusterDuration(value) {
+                const field = doc.querySelector("#cluster-duration");
+                field.value = value;
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+            }
             function selectChannel() {
                 const select = doc.querySelector("#analysis-channel");
                 select.value = "0";
@@ -461,6 +466,23 @@
                     [...doc.querySelectorAll("#compare-features tr")].every(row =>
                         row.cells[3].querySelector(".difference-track") && !row.cells[3].querySelector(".difference-fill")),
                     "Identical feature values show neutral zero differences");
+                check(doc.querySelector("#cluster-duration").value === "4" && (await cluster()) === "Grouping complete." &&
+                    doc.querySelectorAll("#cluster-intervals tr").length === 8 &&
+                    doc.querySelector("#cluster-intervals tr").cells[1].textContent === "4" &&
+                    doc.querySelector("#cluster-summary").textContent.includes("8 intervals of 4 s"),
+                    "Grouping defaults to four-second intervals");
+                setClusterDuration("3.9");
+                check(doc.querySelector("#cluster-output").hidden && (await cluster()).includes("at least 4 seconds"), "Duration edits clear results and reject values below four seconds");
+                setClusterDuration("");
+                check((await cluster()).includes("Invalid interval duration"), "Grouping requires an interval duration");
+                setClusterDuration("9");
+                check((await cluster()).includes("four complete intervals") && doc.querySelector("#cluster-status").textContent.includes("8.248 seconds"), "Grouping reports the recording-dependent upper duration");
+                setClusterDuration("5.5");
+                check((await cluster()) === "Grouping complete." &&
+                    doc.querySelectorAll("#cluster-intervals tr").length === 6 &&
+                    doc.querySelector("#cluster-intervals tr").cells[1].textContent === "5.5",
+                    "Grouping accepts fractional durations");
+                setClusterDuration("8");
                 check((await cluster()) === "Grouping complete.", "CLR clustering completes");
                 const groups = [...doc.querySelectorAll("#cluster-intervals tr")].map(row => row.cells[2].textContent);
                 check(groups.length === 4 && groups[0] === groups[1] && groups[2] === groups[3] && groups[0] !== groups[2], "Clustering separates known spectral patterns");
@@ -469,6 +491,9 @@
                 check(segments.length === groups.length && segments.every((segment, i) =>
                     segment.className === (groups[i] === "Group 1" ? "group-one" : "group-two")) &&
                     doc.querySelector("#cluster-strip-end").textContent === "32 s", "Group timeline reflects interval order and analyzed duration");
+                check(frame.contentWindow.getComputedStyle(doc.querySelector("#cluster-strip .group-one")).backgroundColor === "rgb(219, 19, 185)" &&
+                    frame.contentWindow.getComputedStyle(doc.querySelector("#cluster-bands .group-one")).backgroundColor === "rgb(219, 19, 185)",
+                    "Group 1 timeline and band bars use magenta");
                 const groupBands = [...doc.querySelectorAll("#cluster-bands tr")];
                 check(groupBands.every(row => [1, 2].every(index =>
                     Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - parseFloat(row.cells[index].textContent)) < 0.001)),
@@ -492,6 +517,12 @@
                 selectChannel();
                 await new Promise(resolve => setTimeout(resolve, 50));
                 check(doc.querySelector("#cluster-output").hidden && !doc.querySelector("#cluster-status").textContent, "Changing channels cancels clustering");
+                confirm.click();
+                doc.querySelector("#cluster-button").click();
+                setClusterDuration("4");
+                await new Promise(resolve => setTimeout(resolve, 50));
+                check(doc.querySelector("#cluster-output").hidden && !doc.querySelector("#cluster-status").textContent, "Editing duration cancels clustering");
+                setClusterDuration("8");
                 const clrSignal = ["Fp1"];
                 for (const delta of [0.001, 0.002, 0.02, 0.04]) {
                     const shares = [delta, 0.1 - delta, 0.2, 0.3, 0.4];
@@ -514,6 +545,20 @@
                 selectChannel();
                 confirm.click();
                 check((await cluster()).includes("Interval 2: No usable power") && doc.querySelector("#cluster-output").hidden, "Grouping reports an interval without usable power");
+                rateInput.value = "100";
+                await open("many-intervals.csv", `Fp1\n${Array(400400).fill("1").join("\n")}`);
+                selectChannel();
+                confirm.click();
+                setClusterDuration("4");
+                check((await cluster()).includes("more than 1,000 intervals") && doc.querySelector("#cluster-status").textContent.includes("increase the duration"),
+                    "Grouping explains the minimum duration for long recordings");
+                rateInput.value = "250.125";
+                await open("fractional-rate.csv", grouped);
+                selectChannel();
+                confirm.click();
+                check((await cluster()) === "Grouping complete." && doc.querySelectorAll("#cluster-intervals tr").length === 8 &&
+                    Number(doc.querySelector("#cluster-intervals tr").cells[1].textContent) === Number((1001 / 250.125).toFixed(6)),
+                    "Four-second intervals contain enough samples at fractional sampling rates");
                 results.textContent = checks.join("\n") + "\nAll tests passed.";
                 results.dataset.result = "passed";
             } catch (error) {
