@@ -238,6 +238,10 @@
                 const scipyReference = [5.0198, 27.33, 55.7756, 8.9241, 2.9505];
                 check(percentages.length === 5 && percentages.every((value, i) => Math.abs(value - scipyReference[i]) < 0.11), "Mixed-frequency percentages match SciPy Welch");
                 check(Math.abs(percentages.reduce((a, b) => a + b, 0) - 100) < 1e-8, "Band percentages total 100%");
+                const featureReference = [0.107383, 3.062494, 0.478192, 2.040820, 1.149934];
+                const analyzedFeatures = [...doc.querySelectorAll("#analysis-features tr")];
+                check(analyzedFeatures.length === 5 && analyzedFeatures.every((row, i) =>
+                    Math.abs(parseFloat(row.cells[1].textContent) - featureReference[i]) < 0.001), "Derived features match independent unrounded reference values");
                 check(doc.querySelector("#analysis-summary").textContent.includes("analyzed 0:10.0 of 0:10.2"), "Analysis reports the actual covered interval");
                 check((await compare()).includes("Invalid interval A start"), "Comparison requires explicit interval times");
                 setIntervals(["0", "4", "4", "11"]);
@@ -252,6 +256,11 @@
                 check(mixedBands.every((row, i) => Math.abs(parseFloat(row.cells[1].textContent) - scipyReference[i]) < 0.11 &&
                     Math.abs(parseFloat(row.cells[2].textContent) - scipyReference[i]) < 0.11 &&
                     Math.abs(parseFloat(row.cells[3].textContent)) <= 0.1), "Each interval matches the SciPy Welch reference");
+                const mixedFeatures = [...doc.querySelectorAll("#compare-features tr")];
+                check(mixedFeatures.length === 5 && mixedFeatures.every((row, i) =>
+                    Math.abs(parseFloat(row.cells[1].textContent) - featureReference[i]) < 0.001 &&
+                    Math.abs(parseFloat(row.cells[2].textContent) - featureReference[i]) < 0.001 &&
+                    Math.abs(parseFloat(row.cells[3].textContent)) < 0.001), "Comparison reports both features and their changes");
                 selectChannel();
                 check(doc.querySelector("#analysis-output").hidden && doc.querySelector("#compare-output").hidden && !confirm.checked, "Changing channels clears results and confirmation");
                 const comparedSignal = ["Fp1"];
@@ -270,6 +279,8 @@
                 const beta = comparedBands.find(row => row[0] === "Beta");
                 check(comparedBands.length === 5 && parseFloat(alpha[1]) > 99 && parseFloat(alpha[2]) < 1 && parseFloat(alpha[3]) < -99 &&
                     parseFloat(beta[1]) < 1 && parseFloat(beta[2]) > 99 && parseFloat(beta[3]) > 99, "Comparison detects the known alpha-to-beta change in percentage points");
+                const engagement = doc.querySelector("#compare-features tr");
+                check(engagement.cells[2].textContent.includes("low denominator") && engagement.cells[3].textContent.includes("low denominator"), "Comparison flags ratios and changes with low denominators");
                 check(doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s") && doc.querySelector("#compare-summary").textContent.includes("B: 6–10 s"), "Comparison reports actual Welch coverage");
                 setIntervals(["0.001", "4.005", "6", "10"]);
                 check((await compare()) === "Comparison complete." && doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s"), "Comparison rounds requested times to samples");

@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=17">
+    <link rel="stylesheet" href="web/assets/style.css?v=18">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -125,6 +125,14 @@
                             <p class="viewer-help" id="analysis-summary"></p>
                             <div class="bands" id="analysis-bands"></div>
                             <p class="viewer-help">Relative power within 0.5–45 Hz only: delta 0.5–4, theta 4–8, alpha 8–13, beta 13–30, gamma 30–45 Hz. Not a diagnosis or measure of mental health. Noise and artifacts affect these estimates.</p>
+                            <div class="comparison-table-wrap">
+                                <table class="comparison-table feature-table">
+                                    <caption>Derived research features</caption>
+                                    <thead><tr><th scope="col">Feature</th><th scope="col">Value</th></tr></thead>
+                                    <tbody id="analysis-features"></tbody>
+                                </table>
+                            </div>
+                            <p class="viewer-help">Features use unrounded band shares, so they may not match the rounded percentages above exactly. These ratios are studied in attention and sleep research, but cannot determine focus, drowsiness, emotion or a diagnosis for this recording. Five-band entropy describes how power is distributed across these bands, not the irregularity of the signal over time. Muscle, eye and electrode artifacts can affect every value. "Low denominator" means less than 0.1% of total band power and indicates sensitivity to noise; zero-denominator or non-finite ratios are unavailable.</p>
                         </div>
                         <div class="interval-comparison">
                             <h4>Compare two intervals</h4>
@@ -156,7 +164,15 @@
                                         <tbody id="compare-bands"></tbody>
                                     </table>
                                 </div>
+                                <div class="comparison-table-wrap">
+                                    <table class="comparison-table feature-table">
+                                        <caption>Derived research features</caption>
+                                        <thead><tr><th scope="col">Feature</th><th scope="col">A</th><th scope="col">B</th><th scope="col">B − A</th></tr></thead>
+                                        <tbody id="compare-features"></tbody>
+                                    </table>
+                                </div>
                                 <p class="viewer-help">Differences are in percentage points within 0.5–45 Hz, not changes in absolute power. An increase in one band's share can reduce another's. Artifacts, channel placement and recording conditions affect the results. This does not predict emotion or diagnose health conditions.</p>
+                                <p class="viewer-help">Derived features use unrounded band shares; their changes are differences between ratios or entropy values, not percentage points. These research features cannot determine focus, drowsiness, emotion or a diagnosis. Five-band entropy describes power distribution, not irregularity over time. "Low denominator" means less than 0.1% of total band power and indicates sensitivity to noise; zero-denominator or non-finite ratios are unavailable.</p>
                             </div>
                         </div>
                     </section>
@@ -184,6 +200,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=7" defer></script>
+    <script src="web/assets/viewer.js?v=8" defer></script>
 </body>
 </html>

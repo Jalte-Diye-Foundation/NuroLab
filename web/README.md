@@ -47,6 +47,21 @@ theta 4–8 Hz, alpha 8–13 Hz, beta 13–30 Hz, and gamma 30–45 Hz; upper bo
 are exclusive except 45 Hz. The percentages describe only the 0.5–45 Hz range.
 They are not diagnostic, and no artifact removal is performed.
 
+Whole-recording analysis and interval comparison also report beta/(alpha +
+theta), theta/beta, (delta + theta)/(alpha + beta + gamma), alpha/theta, and
+five-band Shannon entropy (-sum(p * ln(p)), in nats). The calculations use
+unrounded band shares, so results may not exactly match the rounded percentages
+on screen. A zero denominator or non-finite ratio is shown as unavailable
+instead of adding an arbitrary constant. A denominator below 0.1% of total
+band power is marked as potentially sensitive to noise, including differences
+where either interval has a low denominator. Five-band entropy describes the
+distribution of power among these five bands, not time-domain signal
+irregularity. The metrics are research descriptors and do not determine
+attention, drowsiness, emotion or a diagnosis.
+Eye, muscle, movement and electrode artifacts can affect the measurements.
+For background, see the [NASA engagement-index study](https://ntrs.nasa.gov/citations/19970003078)
+and this [review of EEG features for drowsiness research](https://pmc.ncbi.nlm.nih.gov/articles/PMC8198610/).
+
 The interval comparison uses the same selected channel and confirmation to
 compare two user-entered intervals in seconds from the recording start. Times
 are rounded to the nearest sample, and each interval must contain at least four

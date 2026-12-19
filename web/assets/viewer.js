@@ -23,6 +23,7 @@
     const analysisOutput = document.querySelector("#analysis-output");
     const analysisSummary = document.querySelector("#analysis-summary");
     const analysisBands = document.querySelector("#analysis-bands");
+    const analysisFeatures = document.querySelector("#analysis-features");
     const intervalInputs = ["a-start", "a-end", "b-start", "b-end"]
         .map(id => document.querySelector(`#interval-${id}`));
     const compareButton = document.querySelector("#compare-button");
@@ -30,6 +31,7 @@
     const compareOutput = document.querySelector("#compare-output");
     const compareSummary = document.querySelector("#compare-summary");
     const compareBands = document.querySelector("#compare-bands");
+    const compareFeatures = document.querySelector("#compare-features");
     const maxValues = 16000000;
     const maxChannels = 64;
     const windowSeconds = 5;
@@ -140,13 +142,63 @@
         }
         const total = powers.reduce((sum, power) => sum + power, 0);
         if (!Number.isFinite(total) || total <= 0) throw new Error("No usable power was found between 0.5 and 45 Hz.");
-        const tenths = powers.map(power => power / total * 1000);
+        const shares = powers.map(power => power / total);
+        const tenths = shares.map(share => share * 1000);
         const rounded = tenths.map(Math.floor);
         const remaining = 1000 - rounded.reduce((sum, value) => sum + value, 0);
         const order = tenths.map((value, index) => ({ index, fraction: value - rounded[index] }))
             .sort((a, b) => b.fraction - a.fraction);
         for (let i = 0; i < remaining; i += 1) rounded[order[i].index] += 1;
-        return { rounded, segments, coveredSamples: (segments - 1) * step + size };
+        return { shares, rounded, segments, coveredSamples: (segments - 1) * step + size };
+    }
+
+    function derivedFeatures(shares) {
+        const [delta, theta, alpha, beta, gamma] = shares;
+        const ratio = (numerator, denominator) => {
+            if (denominator === 0) return [null, true];
+            const value = numerator / denominator;
+            return [Number.isFinite(value) ? value : null, denominator < 0.001];
+        };
+        return [
+            ["Engagement ratio (beta / (alpha + theta))", ...ratio(beta, alpha + theta)],
+            ["Theta / beta", ...ratio(theta, beta)],
+            ["Slow / fast ((delta + theta) / (alpha + beta + gamma))", ...ratio(delta + theta, alpha + beta + gamma)],
+            ["Alpha / theta", ...ratio(alpha, theta)],
+            ["Five-band entropy (nats)", -shares.reduce((sum, share) => sum + (share === 0 ? 0 : share * Math.log(share)), 0), false],
+        ];
+    }
+
+    function formatFeature(value, signed = false, lowDenominator = false) {
+        if (value === null || !Number.isFinite(value)) return "Unavailable";
+        const magnitude = Math.abs(value);
+        const text = magnitude !== 0 && (magnitude < 0.001 || magnitude >= 1000000)
+            ? value.toExponential(3)
+            : value.toFixed(3);
+        return `${signed && value > 0 ? "+" : ""}${text}${lowDenominator ? " (low denominator)" : ""}`;
+    }
+
+    function renderFeatures(body, results) {
+        const values = results.map(result => derivedFeatures(result.shares));
+        body.replaceChildren();
+        values[0].forEach(([name, value, lowDenominator], index) => {
+            const row = document.createElement("tr");
+            const label = document.createElement("th");
+            label.scope = "row";
+            label.textContent = name;
+            row.append(label);
+            values.forEach(features => {
+                const cell = document.createElement("td");
+                cell.textContent = formatFeature(features[index][1], false, features[index][2]);
+                row.append(cell);
+            });
+            if (values.length === 2) {
+                const other = values[1][index][1];
+                const change = document.createElement("td");
+                change.textContent = formatFeature(value === null || other === null ? null : other - value, true, lowDenominator || values[1][index][2]);
+                row.append(change);
+            }
+            body.append(row);
+        });
     }
 
     function number(value, description) {
@@ -591,6 +643,7 @@
                 band.append(label, track, value);
                 analysisBands.append(band);
             });
+            renderFeatures(analysisFeatures, [result]);
             analysisSummary.textContent = `${channel.label} · ${Number(channel.rate.toPrecision(6))} Hz · Welch: ${result.segments} overlapping four-second windows · analyzed ${formatTime(result.coveredSamples / channel.rate)} of ${formatTime(channel.values.length / channel.rate)} (complete windows only)`;
             analysisOutput.hidden = false;
             analysisStatus.textContent = "Analysis complete.";
@@ -655,6 +708,7 @@
                 row.append(label, first, second, change);
                 compareBands.append(row);
             });
+            renderFeatures(compareFeatures, results);
             const ranges = intervals.map((interval, index) => {
                 const start = Number((interval.first / channel.rate).toFixed(6));
                 const end = Number(((interval.first + results[index].coveredSamples) / channel.rate).toFixed(6));
