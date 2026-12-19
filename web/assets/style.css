@@ -137,13 +137,18 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
     .card > p:not(.card-caption) { min-height: 0; }
     .research-note { align-items: flex-start; flex-wrap: wrap; }
     .research-note > a { margin-left: 57px; }
+    .site-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "credit credit" "description description" "links logo"; gap: 12px 8px; }
+    .footer-info { display: contents; }
+    .footer-info > span { grid-area: credit; }
+    .footer-description { grid-area: description; }
+    .site-footer > a { grid-area: logo; justify-self: end; }
+    .footer-logo { width: clamp(46px, 20vw, 80px); height: clamp(23px, 10vw, 40px); }
+    .footer-links { grid-area: links; flex-wrap: nowrap; gap: clamp(4px, 2.5vw, 12px); }
+    .footer-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 480px) {
     .brand { flex-wrap: wrap; font-size: clamp(10px, 3vw, 12px); }
     .section-heading { align-items: flex-start; flex-direction: column; }
-    .site-footer { align-items: flex-start; flex-direction: column-reverse; }
-    .footer-links { flex-wrap: nowrap; gap: 16px; }
-    .footer-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
     .signal-card { padding: 20px; }
     .research-note > a { margin-left: 0; }
 }
