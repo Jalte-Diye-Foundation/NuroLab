@@ -72,6 +72,14 @@ absolute power. A larger share may reflect a decrease in other bands rather
 than an increase in that band's absolute power. The viewer does not identify
 recording conditions, emotions, or medical conditions.
 
+For interval comparison, choose "Select A on graph" or "Select B on graph"
+and click two endpoints on any trace, or drag across a trace in either
+direction. Playback pauses during selection. The position slider can move
+between clicks to select across visible windows. Graph selections require a
+known sampling rate, are shown on all traces, and populate the editable time
+fields; canceling an unfinished selection restores the previous times. The
+four-second minimum and sample rounding still apply.
+
 The exploratory grouping feature uses the selected, confirmed channel and
 requires at least four complete non-overlapping intervals, each approximately
 eight seconds (twice the sample-rounded four-second Welch window). At most 1,000

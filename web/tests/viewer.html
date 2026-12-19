@@ -107,6 +107,17 @@
                 select.value = "0";
                 select.dispatchEvent(new Event("change", { bubbles: true }));
             }
+            function pointer(canvas, type, fraction) {
+                const rect = canvas.getBoundingClientRect();
+                canvas.dispatchEvent(new frame.contentWindow.PointerEvent(type, {
+                    bubbles: true, pointerId: 1, isPrimary: true, button: 0,
+                    clientX: rect.left + rect.width * fraction, clientY: rect.top + rect.height / 2,
+                }));
+            }
+            function clickTrace(canvas, fraction) {
+                pointer(canvas, "pointerdown", fraction);
+                pointer(canvas, "pointerup", fraction);
+            }
             function edf() {
                 const pad = (value, length) => String(value).padEnd(length, " ");
                 let header = pad("0", 8) + pad("", 80) + pad("", 80) + pad("", 8) + pad("", 8) +
@@ -222,6 +233,9 @@
                 check((await analyze()).includes("sampling rate"), "Analysis requires a known sampling rate");
                 check((await compare()).includes("sampling rate"), "Comparison requires a known sampling rate");
                 check((await cluster()).includes("sampling rate"), "Grouping requires a known sampling rate");
+                doc.querySelector("#select-interval-a").click();
+                check(doc.querySelector("#selection-status").textContent.includes("sampling rate") &&
+                    doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false", "Graph selection requires a known sampling rate");
                 rateInput.value = "80";
                 await open("slow.csv", `Fp1\n${Array(400).fill("1").join("\n")}`);
                 selectChannel();
@@ -310,6 +324,54 @@
                 doc.querySelector("#interval-a-end").value = "4.1";
                 doc.querySelector("#interval-a-end").dispatchEvent(new Event("input", { bubbles: true }));
                 check(doc.querySelector("#compare-output").hidden, "Editing an interval clears the comparison");
+                const trace = doc.querySelector("#viewer-channels canvas");
+                trace.setPointerCapture = () => {};
+                position.value = "0";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                doc.querySelector("#select-interval-a").click();
+                check(doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "true", "Interval A graph selection activates");
+                clickTrace(trace, 0.1);
+                check(doc.querySelector("#selection-status").textContent.includes("first endpoint") &&
+                    Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
+                    doc.querySelector("#interval-a-end").value === "", "First click marks an endpoint in the time fields");
+                check((await compare()).includes("Finish or cancel"), "Comparison waits for a pending graph selection");
+                position.value = "8";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                clickTrace(trace, 0.9);
+                check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
+                    Math.abs(Number(doc.querySelector("#interval-a-end").value) - 10) < 0.001 &&
+                    doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false", "Two clicks select across different timeline windows");
+                doc.querySelector("#select-interval-b").click();
+                pointer(trace, "pointerdown", 0.9);
+                pointer(trace, "pointermove", 0.1);
+                pointer(trace, "pointerup", 0.1);
+                check(Math.abs(Number(doc.querySelector("#interval-b-start").value) - 6) < 0.001 &&
+                    Math.abs(Number(doc.querySelector("#interval-b-end").value) - 10) < 0.001 &&
+                    Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001, "Reverse drag selects interval B without changing A");
+                const ctx = trace.getContext("2d");
+                const pixel = fraction => ctx.getImageData(Math.floor(trace.width * fraction), 1, 1, 1).data;
+                check(pixel(0.02)[3] > 0 && pixel(0.15)[3] > pixel(0.02)[3], "Selected intervals are shaded on the signal");
+                check((await compare()) === "Comparison complete.", "Graph-selected intervals can be compared");
+                doc.querySelector("#select-interval-a").click();
+                doc.querySelector("#viewer-play").click();
+                clickTrace(trace, 0.5);
+                check(doc.querySelector("#compare-output").hidden && doc.querySelector("#viewer-play").textContent === "Play", "Starting a graph selection pauses playback and clears the previous comparison");
+                doc.querySelector("#select-interval-a").click();
+                check(doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false" &&
+                    Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001, "Canceling graph selection retains the previous interval");
+                doc.querySelector("#select-interval-a").click();
+                pointer(trace, "pointerdown", 0.1);
+                pointer(trace, "pointermove", 0.9);
+                pointer(trace, "pointercancel", 0.9);
+                check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001, "Canceling a drag does not change times");
+                doc.querySelector("#select-interval-a").click();
+                doc.querySelector("#select-interval-a").click();
+                clickTrace(trace, 0.5);
+                doc.querySelector("#interval-a-end").value = "9";
+                doc.querySelector("#interval-a-end").dispatchEvent(new Event("input", { bubbles: true }));
+                check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
+                    doc.querySelector("#interval-a-end").value === "9" &&
+                    doc.querySelector("#select-interval-a").getAttribute("aria-pressed") === "false", "Manual editing cancels graph selection and keeps the edit");
                 const longSignal = ["Fp1,Cz"];
                 for (let i = 0; i < 6250; i += 1) longSignal.push(`${Math.sin(2 * Math.PI * 10 * i / 250)},${Math.sin(2 * Math.PI * 6 * i / 250)}`);
                 await open("long.csv", longSignal.join("\n"));

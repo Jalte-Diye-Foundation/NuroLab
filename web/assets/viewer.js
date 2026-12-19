@@ -26,6 +26,8 @@
     const analysisFeatures = document.querySelector("#analysis-features");
     const intervalInputs = ["a-start", "a-end", "b-start", "b-end"]
         .map(id => document.querySelector(`#interval-${id}`));
+    const selectionButtons = ["a", "b"].map(id => document.querySelector(`#select-interval-${id}`));
+    const selectionStatus = document.querySelector("#selection-status");
     const compareButton = document.querySelector("#compare-button");
     const compareStatus = document.querySelector("#compare-status");
     const compareOutput = document.querySelector("#compare-output");
@@ -56,6 +58,11 @@
     let analysisRun = 0;
     let comparisonRun = 0;
     let clusterRun = 0;
+    let selectionGroup = null;
+    let selectionAnchor = null;
+    let selectionOriginal = null;
+    let selectionDrag = null;
+    let selectionFrame = 0;
 
     function resetAnalysis() {
         analysisRun += 1;
@@ -464,11 +471,71 @@
         return `${minutes}:${(seconds - minutes * 60).toFixed(1).padStart(4, "0")}`;
     }
 
+    function visibleWindow() {
+        const size = recording.sampleOnly ? 256 : windowSeconds;
+        const start = Math.min(Math.max(0, position - size / 2), Math.max(0, recording.duration - size));
+        return { start, end: Math.min(recording.duration, start + size) };
+    }
+
+    function setSelectionGroup(group) {
+        if (selectionGroup !== null && selectionAnchor !== null) {
+            intervalInputs[selectionGroup * 2].value = selectionOriginal[0];
+            intervalInputs[selectionGroup * 2 + 1].value = selectionOriginal[1];
+        }
+        selectionGroup = group;
+        selectionAnchor = null;
+        selectionDrag = null;
+        selectionOriginal = group === null ? null : intervalInputs.slice(group * 2, group * 2 + 2).map(input => input.value);
+        selectionButtons.forEach((button, index) => button.setAttribute("aria-pressed", String(group === index)));
+        channelContainer.querySelectorAll("canvas").forEach(canvas => canvas.classList.toggle("selecting", group !== null));
+    }
+
+    function selectionTime(canvas, clientX, bounds) {
+        const rect = canvas.getBoundingClientRect();
+        const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        return Math.floor((bounds.start + fraction * (bounds.end - bounds.start)) * 1000000) / 1000000;
+    }
+
+    function drawSelection(ctx, width, height, start, end) {
+        const span = end - start;
+        const colors = [["rgba(0, 100, 170, 0.18)", "#0064aa"], ["rgba(200, 105, 0, 0.18)", "#a04d00"]];
+        for (let group = 0; group < 2; group += 1) {
+            const fields = intervalInputs.slice(group * 2, group * 2 + 2);
+            let first = fields[0].value === "" ? null : Number(fields[0].value);
+            let last = fields[1].value === "" ? null : Number(fields[1].value);
+            if (group === selectionGroup && selectionDrag && selectionDrag.moved) {
+                first = Math.min(selectionDrag.start, selectionDrag.current);
+                last = Math.max(selectionDrag.start, selectionDrag.current);
+            } else if (group === selectionGroup && selectionAnchor !== null) {
+                first = selectionAnchor;
+                last = null;
+            }
+            if (!Number.isFinite(first) || first === null) continue;
+            const x1 = (first - start) / span * width;
+            if (Number.isFinite(last) && last !== null && last > first && last >= start && first <= end) {
+                const left = Math.max(0, x1);
+                const right = Math.min(width, (last - start) / span * width);
+                ctx.fillStyle = colors[group][0];
+                ctx.fillRect(left, 0, right - left, height);
+            }
+            if (x1 >= 0 && x1 <= width) {
+                ctx.strokeStyle = colors[group][1];
+                ctx.beginPath();
+                ctx.moveTo(x1, 0);
+                ctx.lineTo(x1, height);
+                ctx.stroke();
+            }
+            if (first <= end && (last === null ? first >= start : last >= start)) {
+                ctx.fillStyle = colors[group][1];
+                ctx.font = "bold 11px sans-serif";
+                ctx.fillText(group === 0 ? "A" : "B", Math.max(2, Math.min(width - 12, x1 + 3)), group === 0 ? 12 : 25);
+            }
+        }
+    }
+
     function draw() {
         if (!recording) return;
-        const windowSize = recording.sampleOnly ? 256 : windowSeconds;
-        const start = Math.min(Math.max(0, position - windowSize / 2), Math.max(0, recording.duration - windowSize));
-        const end = Math.min(recording.duration, start + windowSize);
+        const { start, end } = visibleWindow();
         const span = end - start;
         const positionText = recording.sampleOnly
             ? `Sample ${Math.floor(position) + 1} of ${recording.duration}`
@@ -493,6 +560,7 @@
             const ctx = canvas.getContext("2d");
             ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
             ctx.clearRect(0, 0, width, height);
+            drawSelection(ctx, width, height, start, end);
             const first = Math.max(0, Math.floor(start * channel.rate));
             const last = Math.min(channel.values.length, Math.ceil(end * channel.rate));
             let min = Infinity;
@@ -569,6 +637,8 @@
         resetAnalysis();
         resetComparison();
         resetClustering();
+        setSelectionGroup(null);
+        selectionStatus.textContent = "";
         intervalInputs.forEach(input => { input.value = ""; });
         analysisConfirm.checked = false;
         analysisChannel.replaceChildren(new Option("Select a channel", ""));
@@ -620,6 +690,62 @@
                 channel.scaleLabel = document.createElement("div");
                 channel.canvas = document.createElement("canvas");
                 channel.canvas.setAttribute("aria-label", `${channel.label} recorded signal`);
+                channel.canvas.addEventListener("pointerdown", event => {
+                    if (selectionGroup === null || !event.isPrimary || event.button !== 0) return;
+                    event.preventDefault();
+                    pause();
+                    const bounds = visibleWindow();
+                    const time = selectionTime(channel.canvas, event.clientX, bounds);
+                    selectionDrag = { pointerId: event.pointerId, bounds, start: time, current: time, x: event.clientX, moved: false };
+                    channel.canvas.setPointerCapture(event.pointerId);
+                });
+                channel.canvas.addEventListener("pointermove", event => {
+                    if (!selectionDrag || selectionDrag.pointerId !== event.pointerId) return;
+                    selectionDrag.current = selectionTime(channel.canvas, event.clientX, selectionDrag.bounds);
+                    if (Math.abs(event.clientX - selectionDrag.x) >= 4) selectionDrag.moved = true;
+                    if (!selectionFrame) selectionFrame = requestAnimationFrame(() => { selectionFrame = 0; draw(); });
+                });
+                channel.canvas.addEventListener("pointerup", event => {
+                    if (!selectionDrag || selectionDrag.pointerId !== event.pointerId) return;
+                    const drag = selectionDrag;
+                    selectionDrag = null;
+                    const time = selectionTime(channel.canvas, event.clientX, drag.bounds);
+                    const group = selectionGroup;
+                    if (!drag.moved && selectionAnchor === null) {
+                        selectionAnchor = time;
+                        intervalInputs[group * 2].value = String(time);
+                        intervalInputs[group * 2 + 1].value = "";
+                        resetComparison();
+                        selectionStatus.textContent = `Interval ${group === 0 ? "A" : "B"} first endpoint: ${time} s. Click the second endpoint; use the position slider to move to another window if needed.`;
+                    } else {
+                        const first = drag.moved ? drag.start : selectionAnchor;
+                        const start = Math.min(first, time);
+                        const end = Math.max(first, time);
+                        if (start === end) {
+                            selectionAnchor = start;
+                            intervalInputs[group * 2].value = String(start);
+                            intervalInputs[group * 2 + 1].value = "";
+                            resetComparison();
+                            selectionStatus.textContent = "Choose a different second endpoint.";
+                        } else {
+                            intervalInputs[group * 2].value = String(start);
+                            intervalInputs[group * 2 + 1].value = String(end);
+                            resetComparison();
+                            selectionAnchor = null;
+                            setSelectionGroup(null);
+                            selectionStatus.textContent = `Interval ${group === 0 ? "A" : "B"} selected: ${start}–${end} s. Each interval must contain at least four seconds for comparison.`;
+                        }
+                    }
+                    draw();
+                });
+                const cancelDrag = event => {
+                    if (!selectionDrag || selectionDrag.pointerId !== event.pointerId) return;
+                    selectionDrag = null;
+                    selectionStatus.textContent = "Drag canceled. Click two endpoints or drag again.";
+                    draw();
+                };
+                channel.canvas.addEventListener("pointercancel", cancelDrag);
+                channel.canvas.addEventListener("lostpointercapture", cancelDrag);
                 info.append(label, rateLabel, channel.scaleLabel);
                 row.append(info, channel.canvas);
                 channelContainer.append(row);
@@ -662,7 +788,29 @@
         resetComparison();
         resetClustering();
     });
-    intervalInputs.forEach(input => input.addEventListener("input", resetComparison));
+    intervalInputs.forEach(input => input.addEventListener("input", () => {
+        resetComparison();
+        if (selectionGroup !== null) {
+            const value = input.value;
+            setSelectionGroup(null);
+            input.value = value;
+            selectionStatus.textContent = "Graph selection canceled; times can be entered manually.";
+        }
+        draw();
+    }));
+    selectionButtons.forEach((button, group) => button.addEventListener("click", () => {
+        if (!recording || recording.sampleOnly) {
+            selectionStatus.textContent = "Enter a known sampling rate before selecting times on a graph.";
+        } else if (selectionGroup === group) {
+            setSelectionGroup(null);
+            selectionStatus.textContent = "Graph selection canceled.";
+        } else {
+            setSelectionGroup(group);
+            selectionStatus.textContent = `Selecting interval ${group === 0 ? "A" : "B"}. Click two endpoints or drag on any trace.`;
+        }
+        draw();
+        selectionStatus.scrollIntoView({ block: "start" });
+    }));
     analysisButton.addEventListener("click", async () => {
         resetAnalysis();
         const run = analysisRun;
@@ -711,6 +859,7 @@
         resetComparison();
         const run = comparisonRun;
         try {
+            if (selectionGroup !== null) throw new Error("Finish or cancel graph selection before comparing intervals.");
             if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before comparing intervals.");
             if (analysisChannel.value === "") throw new Error("Select a raw EEG channel to compare.");
             if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG and the rate is correct.");

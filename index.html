@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=19">
+    <link rel="stylesheet" href="web/assets/style.css?v=20">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -137,6 +137,7 @@
                         <div class="interval-comparison">
                             <h4>Compare two intervals</h4>
                             <p class="viewer-help">Using the selected channel and confirmation above, enter two intervals in seconds from the start of the recording. Each must contain at least four seconds of samples. For example, compare known eyes-open and eyes-closed periods; the viewer does not identify these conditions.</p>
+                            <p class="viewer-help" id="selection-help">To select on a graph, choose A or B, then click two endpoints or drag across a trace below. Move the position slider between clicks to select a longer interval. Click the selected button again to cancel. You can also type times below.</p>
                             <div class="comparison-inputs">
                                 <fieldset>
                                     <legend>Interval A</legend>
@@ -144,6 +145,7 @@
                                         <div class="viewer-field"><label for="interval-a-start">Start (s)</label><input id="interval-a-start" type="number" min="0" step="any" placeholder="0"></div>
                                         <div class="viewer-field"><label for="interval-a-end">End (s)</label><input id="interval-a-end" type="number" min="0" step="any" placeholder="4"></div>
                                     </div>
+                                    <button class="button button-outline interval-pick" id="select-interval-a" type="button" aria-pressed="false" aria-controls="viewer-channels" aria-describedby="selection-help">Select A on graph</button>
                                 </fieldset>
                                 <fieldset>
                                     <legend>Interval B</legend>
@@ -151,6 +153,7 @@
                                         <div class="viewer-field"><label for="interval-b-start">Start (s)</label><input id="interval-b-start" type="number" min="0" step="any" placeholder="4"></div>
                                         <div class="viewer-field"><label for="interval-b-end">End (s)</label><input id="interval-b-end" type="number" min="0" step="any" placeholder="8"></div>
                                     </div>
+                                    <button class="button button-outline interval-pick" id="select-interval-b" type="button" aria-pressed="false" aria-controls="viewer-channels" aria-describedby="selection-help">Select B on graph</button>
                                 </fieldset>
                             </div>
                             <div class="viewer-analysis-controls"><button class="button button-primary" id="compare-button" type="button">Compare intervals</button></div>
@@ -201,6 +204,7 @@
                             </div>
                         </div>
                     </section>
+                    <p class="viewer-help" id="selection-status" role="status" aria-live="polite"></p>
                     <div id="viewer-channels" class="viewer-channels" aria-label="Recorded signal channels"></div>
                 </div>
             </div>
@@ -225,6 +229,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=9" defer></script>
+    <script src="web/assets/viewer.js?v=10" defer></script>
 </body>
 </html>
