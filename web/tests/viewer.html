@@ -513,6 +513,19 @@
                 const betaGroups = [...groupBands[3].cells].slice(1).map(cell => parseFloat(cell.textContent));
                 const firstGroup = Number(groups[0].slice(-1)) - 1;
                 check(alphaGroups[firstGroup] > betaGroups[firstGroup] && betaGroups[1 - firstGroup] > alphaGroups[1 - firstGroup], "Group averages describe their original band shares");
+                for (const width of [320, 375, 768, 1200]) {
+                    frame.style.width = `${width}px`;
+                    const titleLeft = doc.querySelector("#viewer-title").getBoundingClientRect().left;
+                    const aligned = [
+                        ".viewer-panel", "#analysis-title", ".interval-comparison h4",
+                        "#compare-output caption", "#cluster-strip", "#viewer-channels canvas",
+                    ].every(selector => Math.abs(doc.querySelector(selector).getBoundingClientRect().left - titleLeft) < 1);
+                    const viewer = doc.querySelector("#recording-viewer");
+                    const canvas = doc.querySelector("#viewer-channels canvas");
+                    check(aligned && Math.abs(canvas.getBoundingClientRect().width - viewer.getBoundingClientRect().width) < 1 &&
+                        viewer.scrollWidth <= viewer.clientWidth, `Recording analysis and signal use the available width at ${width}px`);
+                }
+                frame.style.width = "";
                 doc.querySelector("#cluster-button").click();
                 selectChannel();
                 await new Promise(resolve => setTimeout(resolve, 50));

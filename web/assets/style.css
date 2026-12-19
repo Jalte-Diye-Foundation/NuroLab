@@ -101,7 +101,6 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .empty-state strong { color: #536b7d; font-size: 12px; }
 .recording-viewer { padding: 0 0 80px; scroll-margin-top: 20px; }
 .viewer-upload { cursor: pointer; }
-.viewer-panel { padding: 25px; border: 1px solid #e7dfd2; border-radius: 12px; background: #fff; }
 .viewer-inputs { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .viewer-inputs .viewer-upload { gap: 8px; padding: 0 9px; }
 .viewer-field { display: grid; gap: 8px; min-width: 0; }
@@ -118,12 +117,12 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .viewer-controls input { flex: 1 1 180px; accent-color: var(--brand-blue); }
 .viewer-controls output { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .viewer-channels { display: grid; gap: 10px; margin-top: 20px; }
-.viewer-channel { display: grid; grid-template-columns: minmax(100px, 160px) minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px; border: 1px solid #dce5ec; border-radius: 8px; }
+.viewer-channel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-top: 10px; border-top: 1px solid #dce5ec; }
 .viewer-channel-info { min-width: 0; color: #526473; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .viewer-channel-info strong { display: block; color: #183750; font-size: 13px; }
 .viewer-channel canvas { display: block; width: 100%; height: 85px; border-radius: 4px; background: #fff; }
 .viewer-channel canvas.selecting { cursor: crosshair; touch-action: none; }
-.viewer-analysis { margin-top: 20px; padding: 18px; border: 1px solid #dce5ec; border-radius: 8px; }
+.viewer-analysis { margin-top: 20px; padding-top: 18px; border-top: 1px solid #dce5ec; }
 .viewer-analysis h3 { margin: 0; font-size: 16px; }
 .viewer-analysis-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .viewer-analysis-controls label, .analysis-confirm { font-size: 12px; font-weight: 600; }
@@ -229,8 +228,6 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
     .section-heading { align-items: flex-start; flex-direction: column; }
     .signal-card { padding: 20px; }
     .research-note > a { margin-left: 0; }
-    .viewer-panel { padding: 18px; }
-    .viewer-channel { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .comparison-table th, .comparison-table td { padding-right: 4px; padding-left: 4px; }
     .visual-track, .difference-track { width: 44px; }
 }
