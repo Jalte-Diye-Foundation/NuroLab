@@ -59,6 +59,31 @@
                     doc.querySelector("#analysis-button").click();
                 });
             }
+            function compare() {
+                return new Promise((resolve, reject) => {
+                    const output = doc.querySelector("#compare-status");
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out comparing intervals"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (output.textContent && output.textContent !== "Comparing locally...") {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(output.textContent);
+                        }
+                    });
+                    observer.observe(output, { childList: true });
+                    doc.querySelector("#compare-button").click();
+                });
+            }
+            function setIntervals(values) {
+                ["a-start", "a-end", "b-start", "b-end"].forEach((id, index) => {
+                    const field = doc.querySelector(`#interval-${id}`);
+                    field.value = values[index];
+                    field.dispatchEvent(new Event("input", { bubbles: true }));
+                });
+            }
             function selectChannel() {
                 const select = doc.querySelector("#analysis-channel");
                 select.value = "0";
@@ -177,11 +202,13 @@
                 rateInput.value = "";
                 await open("unknown.csv", "Fp1\n1\n2\n");
                 check((await analyze()).includes("sampling rate"), "Analysis requires a known sampling rate");
+                check((await compare()).includes("sampling rate"), "Comparison requires a known sampling rate");
                 rateInput.value = "80";
                 await open("slow.csv", `Fp1\n${Array(400).fill("1").join("\n")}`);
                 selectChannel();
                 confirm.click();
                 check((await analyze()).includes("greater than 90"), "Analysis rejects insufficient sample rates");
+                check((await compare()).includes("greater than 90"), "Comparison rejects insufficient sample rates");
                 rateInput.value = "250";
                 await open("short.csv", `Fp1\n${Array(750).fill("1").join("\n")}`);
                 selectChannel();
@@ -191,6 +218,8 @@
                 selectChannel();
                 confirm.click();
                 check((await analyze()).includes("No usable power"), "Analysis rejects constant data");
+                setIntervals(["0", "4", "0", "4"]);
+                check((await compare()).includes("No usable power") && doc.querySelector("#compare-output").hidden, "Comparison rejects an interval without usable power");
                 const samples = ["Fp1"];
                 for (let i = 0; i < 2550; i += 1) {
                     const t = i / 250;
@@ -199,6 +228,7 @@
                 }
                 await open("mixed.csv", samples.join("\n"));
                 check((await analyze()).includes("Select a raw EEG channel"), "Analysis requires an explicit channel");
+                check((await compare()).includes("Select a raw EEG channel"), "Comparison requires an explicit channel");
                 selectChannel();
                 check((await analyze()).includes("Confirm"), "Analysis requires confirmation of raw uniform EEG");
                 confirm.click();
@@ -209,8 +239,43 @@
                 check(percentages.length === 5 && percentages.every((value, i) => Math.abs(value - scipyReference[i]) < 0.11), "Mixed-frequency percentages match SciPy Welch");
                 check(Math.abs(percentages.reduce((a, b) => a + b, 0) - 100) < 1e-8, "Band percentages total 100%");
                 check(doc.querySelector("#analysis-summary").textContent.includes("analyzed 0:10.0 of 0:10.2"), "Analysis reports the actual covered interval");
+                check((await compare()).includes("Invalid interval A start"), "Comparison requires explicit interval times");
+                setIntervals(["0", "4", "4", "11"]);
+                check((await compare()).includes("within"), "Comparison rejects intervals beyond the recording");
+                setIntervals(["0", "3", "4", "8"]);
+                check((await compare()).includes("four seconds"), "Comparison rejects short intervals");
+                setIntervals(["4", "0", "4", "8"]);
+                check((await compare()).includes("end after its start"), "Comparison rejects reversed intervals");
+                setIntervals(["0", "4", "4", "8"]);
+                check((await compare()) === "Comparison complete.", "Comparison accepts two valid intervals");
+                const mixedBands = [...doc.querySelectorAll("#compare-bands tr")];
+                check(mixedBands.every((row, i) => Math.abs(parseFloat(row.cells[1].textContent) - scipyReference[i]) < 0.11 &&
+                    Math.abs(parseFloat(row.cells[2].textContent) - scipyReference[i]) < 0.11 &&
+                    Math.abs(parseFloat(row.cells[3].textContent)) <= 0.1), "Each interval matches the SciPy Welch reference");
                 selectChannel();
-                check(doc.querySelector("#analysis-output").hidden && !confirm.checked, "Changing channels clears the previous result and confirmation");
+                check(doc.querySelector("#analysis-output").hidden && doc.querySelector("#compare-output").hidden && !confirm.checked, "Changing channels clears results and confirmation");
+                const comparedSignal = ["Fp1"];
+                for (let i = 0; i < 3000; i += 1) {
+                    const frequency = i < 1500 ? 10 : 20;
+                    comparedSignal.push(String(Math.sin(2 * Math.PI * frequency * i / 250)));
+                }
+                await open("comparison.csv", comparedSignal.join("\n"));
+                selectChannel();
+                setIntervals(["0", "5.2", "6", "11.2"]);
+                check((await compare()).includes("Confirm"), "Comparison requires raw EEG confirmation");
+                confirm.click();
+                check((await compare()) === "Comparison complete.", "Interval comparison completes");
+                const comparedBands = [...doc.querySelectorAll("#compare-bands tr")].map(row => [...row.cells].map(cell => cell.textContent));
+                const alpha = comparedBands.find(row => row[0] === "Alpha");
+                const beta = comparedBands.find(row => row[0] === "Beta");
+                check(comparedBands.length === 5 && parseFloat(alpha[1]) > 99 && parseFloat(alpha[2]) < 1 && parseFloat(alpha[3]) < -99 &&
+                    parseFloat(beta[1]) < 1 && parseFloat(beta[2]) > 99 && parseFloat(beta[3]) > 99, "Comparison detects the known alpha-to-beta change in percentage points");
+                check(doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s") && doc.querySelector("#compare-summary").textContent.includes("B: 6–10 s"), "Comparison reports actual Welch coverage");
+                setIntervals(["0.001", "4.005", "6", "10"]);
+                check((await compare()) === "Comparison complete." && doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s"), "Comparison rounds requested times to samples");
+                doc.querySelector("#interval-a-end").value = "4.1";
+                doc.querySelector("#interval-a-end").dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector("#compare-output").hidden, "Editing an interval clears the comparison");
                 const longSignal = ["Fp1,Cz"];
                 for (let i = 0; i < 6250; i += 1) longSignal.push(`${Math.sin(2 * Math.PI * 10 * i / 250)},${Math.sin(2 * Math.PI * 6 * i / 250)}`);
                 await open("long.csv", longSignal.join("\n"));
@@ -222,6 +287,13 @@
                 channelSelect.dispatchEvent(new Event("change", { bubbles: true }));
                 await new Promise(resolve => setTimeout(resolve, 50));
                 check(doc.querySelector("#analysis-output").hidden && !doc.querySelector("#analysis-status").textContent, "Changing channels cancels an in-progress analysis");
+                selectChannel();
+                confirm.click();
+                setIntervals(["0", "20", "0", "4"]);
+                doc.querySelector("#compare-button").click();
+                doc.querySelector("#interval-b-end").dispatchEvent(new Event("input", { bubbles: true }));
+                await new Promise(resolve => setTimeout(resolve, 50));
+                check(doc.querySelector("#compare-output").hidden && !doc.querySelector("#compare-status").textContent, "Editing intervals cancels an in-progress comparison");
                 results.textContent = checks.join("\n") + "\nAll tests passed.";
                 results.dataset.result = "passed";
             } catch (error) {

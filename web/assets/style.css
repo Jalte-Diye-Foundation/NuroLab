@@ -133,6 +133,16 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .analysis-confirm input { margin: 2px 0 0; }
 .viewer-analysis .viewer-status:empty { display: none; }
 .viewer-analysis .bands { max-width: 500px; }
+.interval-comparison { margin-top: 24px; padding-top: 18px; border-top: 1px solid #dce5ec; }
+.interval-comparison h4 { margin: 0; font-size: 14px; }
+.comparison-inputs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.comparison-inputs fieldset { min-width: 0; margin: 0; padding: 10px; border: 1px solid #dce5ec; border-radius: 8px; }
+.comparison-inputs legend { padding: 0 4px; font-size: 12px; font-weight: 700; }
+.comparison-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.comparison-table-wrap { overflow-x: auto; }
+.comparison-table { width: 100%; max-width: 500px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.comparison-table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+.comparison-table th, .comparison-table td { padding: 8px; border-bottom: 1px solid #dce5ec; text-align: left; white-space: nowrap; }
 .research-note { display: flex; align-items: center; gap: 20px; margin-bottom: 60px; padding: 26px; border: 1px solid #e7dfd2; border-radius: 12px; background: #fff; }
 .research-icon { display: grid; place-items: center; flex: 0 0 37px; height: 37px; border: 1px solid #a9c6db; border-radius: 50%; font-family: Georgia, serif; font-size: 19px; }
 .research-note .eyebrow { margin-bottom: 7px; }

@@ -47,6 +47,16 @@ theta 4–8 Hz, alpha 8–13 Hz, beta 13–30 Hz, and gamma 30–45 Hz; upper bo
 are exclusive except 45 Hz. The percentages describe only the 0.5–45 Hz range.
 They are not diagnostic, and no artifact removal is performed.
 
+The interval comparison uses the same selected channel and confirmation to
+compare two user-entered intervals in seconds from the recording start. Times
+are rounded to the nearest sample, and each interval must contain at least four
+seconds of samples. The display reports the sample-aligned range actually
+covered by complete Welch windows; trailing incomplete windows are omitted.
+The table compares relative 0.5–45 Hz band shares in percentage points, not
+absolute power. A larger share may reflect a decrease in other bands rather
+than an increase in that band's absolute power. The viewer does not identify
+recording conditions, emotions, or medical conditions.
+
 ## Setup on Windows
 
 Install PostgreSQL with port 5432, keeping its connections restricted to

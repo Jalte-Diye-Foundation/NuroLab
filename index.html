@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=16">
+    <link rel="stylesheet" href="web/assets/style.css?v=17">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -126,6 +126,39 @@
                             <div class="bands" id="analysis-bands"></div>
                             <p class="viewer-help">Relative power within 0.5–45 Hz only: delta 0.5–4, theta 4–8, alpha 8–13, beta 13–30, gamma 30–45 Hz. Not a diagnosis or measure of mental health. Noise and artifacts affect these estimates.</p>
                         </div>
+                        <div class="interval-comparison">
+                            <h4>Compare two intervals</h4>
+                            <p class="viewer-help">Using the selected channel and confirmation above, enter two intervals in seconds from the start of the recording. Each must contain at least four seconds of samples. For example, compare known eyes-open and eyes-closed periods; the viewer does not identify these conditions.</p>
+                            <div class="comparison-inputs">
+                                <fieldset>
+                                    <legend>Interval A</legend>
+                                    <div class="comparison-fields">
+                                        <div class="viewer-field"><label for="interval-a-start">Start (s)</label><input id="interval-a-start" type="number" min="0" step="any" placeholder="0"></div>
+                                        <div class="viewer-field"><label for="interval-a-end">End (s)</label><input id="interval-a-end" type="number" min="0" step="any" placeholder="4"></div>
+                                    </div>
+                                </fieldset>
+                                <fieldset>
+                                    <legend>Interval B</legend>
+                                    <div class="comparison-fields">
+                                        <div class="viewer-field"><label for="interval-b-start">Start (s)</label><input id="interval-b-start" type="number" min="0" step="any" placeholder="4"></div>
+                                        <div class="viewer-field"><label for="interval-b-end">End (s)</label><input id="interval-b-end" type="number" min="0" step="any" placeholder="8"></div>
+                                    </div>
+                                </fieldset>
+                            </div>
+                            <div class="viewer-analysis-controls"><button class="button button-primary" id="compare-button" type="button">Compare intervals</button></div>
+                            <p class="viewer-status" id="compare-status" role="status" aria-live="polite"></p>
+                            <div id="compare-output" hidden>
+                                <p class="viewer-help" id="compare-summary"></p>
+                                <div class="comparison-table-wrap">
+                                    <table class="comparison-table">
+                                        <caption>Relative band power for each interval</caption>
+                                        <thead><tr><th scope="col">Band</th><th scope="col">A</th><th scope="col">B</th><th scope="col">B − A</th></tr></thead>
+                                        <tbody id="compare-bands"></tbody>
+                                    </table>
+                                </div>
+                                <p class="viewer-help">Differences are in percentage points within 0.5–45 Hz, not changes in absolute power. An increase in one band's share can reduce another's. Artifacts, channel placement and recording conditions affect the results. This does not predict emotion or diagnose health conditions.</p>
+                            </div>
+                        </div>
                     </section>
                     <div id="viewer-channels" class="viewer-channels" aria-label="Recorded signal channels"></div>
                 </div>
@@ -151,6 +184,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=6" defer></script>
+    <script src="web/assets/viewer.js?v=7" defer></script>
 </body>
 </html>

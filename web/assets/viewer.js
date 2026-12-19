@@ -23,6 +23,13 @@
     const analysisOutput = document.querySelector("#analysis-output");
     const analysisSummary = document.querySelector("#analysis-summary");
     const analysisBands = document.querySelector("#analysis-bands");
+    const intervalInputs = ["a-start", "a-end", "b-start", "b-end"]
+        .map(id => document.querySelector(`#interval-${id}`));
+    const compareButton = document.querySelector("#compare-button");
+    const compareStatus = document.querySelector("#compare-status");
+    const compareOutput = document.querySelector("#compare-output");
+    const compareSummary = document.querySelector("#compare-summary");
+    const compareBands = document.querySelector("#compare-bands");
     const maxValues = 16000000;
     const maxChannels = 64;
     const windowSeconds = 5;
@@ -39,6 +46,7 @@
     let loadId = 0;
     let selectedFile = null;
     let analysisRun = 0;
+    let comparisonRun = 0;
 
     function resetAnalysis() {
         analysisRun += 1;
@@ -46,6 +54,14 @@
         analysisOutput.hidden = true;
         analysisStatus.textContent = "";
         analysisStatus.classList.remove("error");
+    }
+
+    function resetComparison() {
+        comparisonRun += 1;
+        compareButton.disabled = false;
+        compareOutput.hidden = true;
+        compareStatus.textContent = "";
+        compareStatus.classList.remove("error");
     }
 
     function fft(real, imaginary) {
@@ -83,7 +99,7 @@
         }
     }
 
-    async function bandPower(channel, run) {
+    async function bandPower(channel, isCancelled) {
         const rate = channel.rate;
         if (!Number.isFinite(rate) || rate <= 90 || rate > 4096) {
             throw new Error("The channel sampling rate must be greater than 90 and at most 4096 Hz.");
@@ -119,7 +135,7 @@
             segments += 1;
             if (segments % 8 === 0) {
                 await new Promise(resolve => setTimeout(resolve, 0));
-                if (run !== analysisRun) return null;
+                if (isCancelled()) return null;
             }
         }
         const total = powers.reduce((sum, power) => sum + power, 0);
@@ -451,6 +467,8 @@
         const currentLoad = ++loadId;
         pause();
         resetAnalysis();
+        resetComparison();
+        intervalInputs.forEach(input => { input.value = ""; });
         analysisConfirm.checked = false;
         analysisChannel.replaceChildren(new Option("Select a channel", ""));
         recording = null;
@@ -534,9 +552,14 @@
 
     analysisChannel.addEventListener("change", () => {
         resetAnalysis();
+        resetComparison();
         analysisConfirm.checked = false;
     });
-    analysisConfirm.addEventListener("change", resetAnalysis);
+    analysisConfirm.addEventListener("change", () => {
+        resetAnalysis();
+        resetComparison();
+    });
+    intervalInputs.forEach(input => input.addEventListener("input", resetComparison));
     analysisButton.addEventListener("click", async () => {
         resetAnalysis();
         const run = analysisRun;
@@ -548,7 +571,7 @@
             if (!channel) throw new Error("Select a valid EEG channel.");
             analysisButton.disabled = true;
             analysisStatus.textContent = "Analyzing locally...";
-            const result = await bandPower(channel, run);
+            const result = await bandPower(channel, () => run !== analysisRun);
             if (run !== analysisRun || !result) return;
             analysisBands.replaceChildren();
             frequencyBands.forEach(([name], index) => {
@@ -577,6 +600,76 @@
             analysisStatus.textContent = `Unable to analyze: ${error.message}`;
         } finally {
             if (run === analysisRun) analysisButton.disabled = false;
+        }
+    });
+
+    compareButton.addEventListener("click", async () => {
+        resetComparison();
+        const run = comparisonRun;
+        try {
+            if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before comparing intervals.");
+            if (analysisChannel.value === "") throw new Error("Select a raw EEG channel to compare.");
+            if (!analysisConfirm.checked) throw new Error("Confirm the selected channel contains uniformly sampled raw EEG and the rate is correct.");
+            const channel = recording.channels[Number(analysisChannel.value)];
+            if (!channel) throw new Error("Select a valid EEG channel.");
+            if (!Number.isFinite(channel.rate) || channel.rate <= 90 || channel.rate > 4096) {
+                throw new Error("The channel sampling rate must be greater than 90 and at most 4096 Hz.");
+            }
+            const times = intervalInputs.map((input, index) => number(input.value, `interval ${index < 2 ? "A" : "B"} ${index % 2 ? "end" : "start"} time`));
+            const duration = channel.values.length / channel.rate;
+            const intervals = [0, 2].map((index) => {
+                const start = times[index];
+                const end = times[index + 1];
+                const name = index === 0 ? "A" : "B";
+                if (start < 0 || end <= start || end > duration) {
+                    throw new Error(`Interval ${name} must start at or after 0 and end after its start, within ${Number(duration.toFixed(6))} seconds.`);
+                }
+                const first = Math.round(start * channel.rate);
+                const last = Math.round(end * channel.rate);
+                if (last - first < Math.ceil(channel.rate * 4)) {
+                    throw new Error(`Interval ${name} must contain at least four seconds of samples after rounding.`);
+                }
+                return { first, values: channel.values.subarray(first, last) };
+            });
+            compareButton.disabled = true;
+            compareStatus.textContent = "Comparing locally...";
+            const results = [];
+            for (const interval of intervals) {
+                const result = await bandPower({ rate: channel.rate, values: interval.values }, () => run !== comparisonRun);
+                if (run !== comparisonRun || !result) return;
+                results.push(result);
+            }
+            compareBands.replaceChildren();
+            frequencyBands.forEach(([name], index) => {
+                const row = document.createElement("tr");
+                const label = document.createElement("th");
+                label.scope = "row";
+                label.textContent = name;
+                const first = document.createElement("td");
+                first.textContent = `${(results[0].rounded[index] / 10).toFixed(1)}%`;
+                const second = document.createElement("td");
+                second.textContent = `${(results[1].rounded[index] / 10).toFixed(1)}%`;
+                const difference = results[1].rounded[index] - results[0].rounded[index];
+                const change = document.createElement("td");
+                change.textContent = `${difference > 0 ? "+" : ""}${(difference / 10).toFixed(1)} pp`;
+                row.append(label, first, second, change);
+                compareBands.append(row);
+            });
+            const ranges = intervals.map((interval, index) => {
+                const start = Number((interval.first / channel.rate).toFixed(6));
+                const end = Number(((interval.first + results[index].coveredSamples) / channel.rate).toFixed(6));
+                const count = results[index].segments;
+                return `${index === 0 ? "A" : "B"}: ${start}–${end} s (${count} ${count === 1 ? "window" : "windows"})`;
+            });
+            compareSummary.textContent = `${channel.label} · ${Number(channel.rate.toPrecision(6))} Hz · ${ranges.join(" · ")}. Times rounded to samples; only complete four-second Welch windows are included.`;
+            compareOutput.hidden = false;
+            compareStatus.textContent = "Comparison complete.";
+        } catch (error) {
+            if (run !== comparisonRun) return;
+            compareStatus.classList.add("error");
+            compareStatus.textContent = `Unable to compare: ${error.message}`;
+        } finally {
+            if (run === comparisonRun) compareButton.disabled = false;
         }
     });
 
