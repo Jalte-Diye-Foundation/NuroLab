@@ -172,6 +172,8 @@
                     doc.documentElement.dataset.theme = theme;
                     check(logos.every(logo => frame.contentWindow.getComputedStyle(logo).backgroundColor === "rgba(0, 0, 0, 0)"),
                         `Logo backgrounds are transparent in ${theme} theme`);
+                    check(logos.every(logo => frame.contentWindow.getComputedStyle(logo).filter === "none"),
+                        `Logos use the ${theme} theme colors`);
                 }
                 doc.documentElement.dataset.theme = originalTheme;
                 const viewer = doc.querySelector("#recording-viewer");
