@@ -34,11 +34,13 @@
     const compareSummary = document.querySelector("#compare-summary");
     const compareBands = document.querySelector("#compare-bands");
     const compareFeatures = document.querySelector("#compare-features");
+    const compareDifferenceScale = document.querySelector("#compare-difference-scale");
     const clusterButton = document.querySelector("#cluster-button");
     const clusterStatus = document.querySelector("#cluster-status");
     const clusterOutput = document.querySelector("#cluster-output");
     const clusterSummary = document.querySelector("#cluster-summary");
     const clusterBands = document.querySelector("#cluster-bands");
+    const clusterDifferenceScale = document.querySelector("#cluster-difference-scale");
     const clusterIntervals = document.querySelector("#cluster-intervals");
     const clusterStrip = document.querySelector("#cluster-strip");
     const clusterStripEnd = document.querySelector("#cluster-strip-end");
@@ -256,6 +258,12 @@
             track.append(fill);
         }
         cell.append(track);
+    }
+
+    function showDifferenceScale(element, maximum) {
+        element.textContent = maximum === 0
+            ? "All displayed band differences are 0.0 percentage points."
+            : `Band difference scale for this table: ±${(maximum / 10).toFixed(1)} percentage points (largest displayed change).`;
     }
 
     function renderFeatures(body, results) {
@@ -928,6 +936,9 @@
                 if (run !== comparisonRun || !result) return;
                 results.push(result);
             }
+            const differences = frequencyBands.map((_, index) => results[1].rounded[index] - results[0].rounded[index]);
+            const differenceScale = Math.max(...differences.map(Math.abs));
+            showDifferenceScale(compareDifferenceScale, differenceScale);
             compareBands.replaceChildren();
             frequencyBands.forEach(([name], index) => {
                 const row = document.createElement("tr");
@@ -940,10 +951,10 @@
                 const second = document.createElement("td");
                 second.textContent = `${(results[1].rounded[index] / 10).toFixed(1)}%`;
                 appendVisualBar(second, results[1].rounded[index] / 1000, "visual-b");
-                const difference = results[1].rounded[index] - results[0].rounded[index];
+                const difference = differences[index];
                 const change = document.createElement("td");
                 change.textContent = `${difference > 0 ? "+" : ""}${(difference / 10).toFixed(1)} pp`;
-                appendDifferenceBar(change, difference / 10, 100);
+                appendDifferenceBar(change, difference, differenceScale);
                 row.append(label, first, second, change);
                 compareBands.append(row);
             });
@@ -1024,6 +1035,12 @@
             });
             clusterStrip.replaceChildren(strip);
             clusterStripEnd.textContent = `${Number((count * size / channel.rate).toFixed(6))} s`;
+            const percentagesByBand = frequencyBands.map((_, band) =>
+                sums.map((sum, group) => (100 * sum[band] / counts[group]).toFixed(1)));
+            const differences = percentagesByBand.map(percentages =>
+                Math.round(Number(percentages[1]) * 10) - Math.round(Number(percentages[0]) * 10));
+            const differenceScale = Math.max(...differences.map(Math.abs));
+            showDifferenceScale(clusterDifferenceScale, differenceScale);
             clusterBands.replaceChildren();
             frequencyBands.forEach(([name], band) => {
                 const row = document.createElement("tr");
@@ -1031,17 +1048,17 @@
                 label.scope = "row";
                 label.textContent = name;
                 row.append(label);
-                const percentages = sums.map((sum, group) => (100 * sum[band] / counts[group]).toFixed(1));
+                const percentages = percentagesByBand[band];
                 percentages.forEach((percentage, group) => {
                     const cell = document.createElement("td");
                     cell.textContent = `${percentage}%`;
                     appendVisualBar(cell, Number(percentage) / 100, group === 0 ? "group-one" : "group-two");
                     row.append(cell);
                 });
-                const difference = Math.round(Number(percentages[1]) * 10) - Math.round(Number(percentages[0]) * 10);
+                const difference = differences[band];
                 const change = document.createElement("td");
                 change.textContent = `${difference > 0 ? "+" : ""}${(difference / 10).toFixed(1)} pp`;
-                appendDifferenceBar(change, difference / 10, 100);
+                appendDifferenceBar(change, difference, differenceScale);
                 row.append(change);
                 clusterBands.append(row);
             });

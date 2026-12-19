@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=22">
+    <link rel="stylesheet" href="web/assets/style.css?v=23">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -162,7 +162,8 @@
                             <div id="compare-output" hidden>
                                 <p class="viewer-help" id="compare-summary"></p>
                                 <p class="viewer-help">Band bars use the same 0–100% scale for both intervals. Blue is A; orange is B.</p>
-                                <p class="viewer-help">Difference bars start at zero in the middle: red extends right for an increase, blue extends left for a decrease. Band differences use a −100 to +100 percentage-point scale. Colors indicate direction, not a better or worse result. Scroll the tables sideways if needed.</p>
+                                <p class="viewer-help">Difference bars start at zero in the middle: red extends right for an increase, blue extends left for a decrease. The band difference scale adapts to this table; do not compare bar lengths across tables. Nonzero changes too small to see get a minimum-size marker. Colors indicate direction, not a better or worse result. Scroll the tables sideways if needed.</p>
+                                <p class="viewer-help" id="compare-difference-scale"></p>
                                 <div class="comparison-table-wrap">
                                     <table class="comparison-table">
                                         <caption>Relative band power for each interval</caption>
@@ -170,7 +171,7 @@
                                         <tbody id="compare-bands"></tbody>
                                     </table>
                                 </div>
-                                <p class="viewer-help">Feature bars and differences use each row's larger A or B value as the scale; they cannot be compared between different features. Bars are omitted if either value is unavailable.</p>
+                                <p class="viewer-help">Feature bars and differences use each row's larger A or B value as the scale; they cannot be compared between different features. Very small nonzero differences get a minimum-size marker. Bars are omitted if either value is unavailable.</p>
                                 <div class="comparison-table-wrap">
                                     <table class="comparison-table feature-table">
                                         <caption>Derived research features</caption>
@@ -178,7 +179,7 @@
                                         <tbody id="compare-features"></tbody>
                                     </table>
                                 </div>
-                                <p class="viewer-help">Differences are in percentage points within 0.5–45 Hz, not changes in absolute power. An increase in one band's share can reduce another's. Artifacts, channel placement and recording conditions affect the results. This does not predict emotion or diagnose health conditions.</p>
+                                <p class="viewer-help">Band differences are calculated from the displayed percentages, rounded to 0.1 percentage points; smaller changes may display as zero. They describe relative power within 0.5–45 Hz, not changes in absolute power. An increase in one band's share can reduce another's. Adaptive scaling does not establish significance. Artifacts, channel placement and recording conditions affect the results. This does not predict emotion or diagnose health conditions.</p>
                                 <p class="viewer-help">Derived features use unrounded band shares; their changes are differences between ratios or entropy values, not percentage points. These research features cannot determine focus, drowsiness, emotion or a diagnosis. Five-band entropy describes power distribution, not irregularity over time. "Low denominator" means less than 0.1% of total band power and indicates sensitivity to noise; zero-denominator or non-finite ratios are unavailable.</p>
                             </div>
                         </div>
@@ -190,7 +191,8 @@
                             <p class="viewer-status" id="cluster-status" role="status" aria-live="polite"></p>
                             <div id="cluster-output" hidden>
                                 <p class="viewer-help" id="cluster-summary"></p>
-                                <p class="viewer-help">Band bars use the same 0–100% scale. Purple is group 1; teal is group 2. Group 2 minus group 1 uses a centered −100 to +100 percentage-point scale: red means an increase, blue a decrease. Colors indicate direction, not a better or worse result. Scroll the table sideways if needed.</p>
+                                <p class="viewer-help">Band bars use the same 0–100% scale. Purple is group 1; teal is group 2. Group 2 minus group 1 uses an adaptive centered scale: red means an increase, blue a decrease. Nonzero changes too small to see get a minimum-size marker. Do not compare difference-bar lengths across tables. Colors indicate direction, not a better or worse result. Scroll the table sideways if needed.</p>
+                                <p class="viewer-help" id="cluster-difference-scale"></p>
                                 <div class="comparison-table-wrap">
                                     <table class="comparison-table feature-table">
                                         <caption>Average relative band power per group</caption>
@@ -212,7 +214,7 @@
                                         <tbody id="cluster-intervals"></tbody>
                                     </table>
                                 </div>
-                                <p class="viewer-help">Each interval's unrounded band shares are transformed using centered log-ratios after adding 0.000001 to each share. This small offset handles zero power but can affect very small bands. Two-group k-means uses these transformed values, without labels or validation; groups are specific to this recording and channel. Band percentages above are arithmetic averages of the original shares; differences use the displayed rounded percentages.</p>
+                                <p class="viewer-help">Each interval's unrounded band shares are transformed using centered log-ratios after adding 0.000001 to each share. This small offset handles zero power but can affect very small bands. Two-group k-means uses these transformed values, without labels or validation; groups are specific to this recording and channel. Band percentages above are arithmetic averages of the original shares; differences use the displayed rounded percentages, so smaller changes may appear as zero. Adaptive scaling does not establish significance.</p>
                             </div>
                         </div>
                     </section>
@@ -241,6 +243,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab_logo.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=12" defer></script>
+    <script src="web/assets/viewer.js?v=13" defer></script>
 </body>
 </html>

@@ -63,9 +63,11 @@ share a 0–100% scale; feature bars are scaled separately to the larger A or B
 value in each row and omitted when either value is unavailable. Feature bars
 cannot be compared across rows. Difference bars are centered at zero: red
 extends right for a positive change and blue extends left for a negative change.
-Band differences use a −100 to +100 percentage-point scale; feature differences
-use the larger A or B value in that row as their scale. Color indicates
-direction, not quality or clinical significance.
+Each band-difference table rescales to the largest absolute displayed difference
+and states its scale; lengths cannot be compared across tables. Feature
+differences use the larger A or B value in that row as their scale. Very small
+nonzero differences use a minimum-size visible marker, so consult the numerical
+values. Color indicates direction, not quality or clinical significance.
 Eye, muscle, movement and electrode artifacts can affect the measurements.
 For background, see the [NASA engagement-index study](https://ntrs.nasa.gov/citations/19970003078)
 and this [review of EEG features for drowsiness research](https://pmc.ncbi.nlm.nih.gov/articles/PMC8198610/).
@@ -76,7 +78,9 @@ are rounded to the nearest sample, and each interval must contain at least four
 seconds of samples. The display reports the sample-aligned range actually
 covered by complete Welch windows; trailing incomplete windows are omitted.
 The table compares relative 0.5–45 Hz band shares in percentage points, not
-absolute power. A larger share may reflect a decrease in other bands rather
+absolute power. Differences use percentages rounded to 0.1%, so smaller
+differences may appear as zero; adaptive scaling does not establish statistical
+significance. A larger share may reflect a decrease in other bands rather
 than an increase in that band's absolute power. The viewer does not identify
 recording conditions, emotions, or medical conditions.
 
@@ -104,8 +108,8 @@ Grouping forces a split even if it is not meaningful; labels are arbitrary and
 cannot identify experimental conditions or health states. Artifacts can drive
 the results. The group timeline displays equal-width interval assignments in
 recording order, and group band bars use a 0–100% scale. Group 2 minus group 1
-is calculated from the displayed rounded percentages and uses the same
-zero-centered, ±100 percentage-point difference scale. Identical compositions,
+is calculated from the displayed rounded percentages and uses an independently
+scaled, zero-centered difference chart. Identical compositions,
 empty clusters, and failure to converge are reported as errors. This is
 exploratory, not a validated classifier.
 

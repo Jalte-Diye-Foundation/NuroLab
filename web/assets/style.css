@@ -157,7 +157,7 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .entropy-fill { background: #7654ad; }
 .difference-track { position: relative; display: block; width: 80px; height: 9px; margin-top: 5px; border-radius: 4px; background: #e5ebf0; }
 .difference-track::after { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #536776; content: ""; }
-.difference-fill { position: absolute; top: 1px; bottom: 1px; }
+.difference-fill { position: absolute; top: 1px; bottom: 1px; min-width: 3px; }
 .difference-positive { left: 50%; background: #c43824; }
 .difference-negative { right: 50%; background: #2165ad; }
 .group-timeline { max-width: 500px; margin: 20px 0; font-size: 12px; }
@@ -231,5 +231,7 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
     .research-note > a { margin-left: 0; }
     .viewer-panel { padding: 18px; }
     .viewer-channel { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .comparison-table th, .comparison-table td { padding-right: 4px; padding-left: 4px; }
+    .visual-track, .difference-track { width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
