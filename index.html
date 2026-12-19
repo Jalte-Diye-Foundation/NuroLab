@@ -122,6 +122,8 @@
                         <select id="viewer-channel-select" aria-controls="viewer-channels" aria-describedby="viewer-channel-help"></select>
                     </div>
                     <p class="viewer-help" id="viewer-channel-help">Choose one signal or show all channels. This does not change the channel selected for analysis.</p>
+                    <p class="viewer-help" id="selection-status" role="status" aria-live="polite"></p>
+                    <div id="viewer-channels" class="viewer-channels" aria-label="Recorded signal channels"></div>
                     <section class="viewer-analysis" aria-labelledby="analysis-title">
                         <h3 id="analysis-title">EEG band power</h3>
                         <p class="viewer-help">Analyze one raw EEG channel or the synthetic tutorial sample across the recording. Select a channel with a known, correct sampling rate; do not select markers or derived features. No artifacts are removed.</p>
@@ -155,7 +157,7 @@
                         <div class="interval-comparison">
                             <h4>Compare two intervals</h4>
                             <p class="viewer-help">Using the selected channel and confirmation above, enter two intervals in seconds from the start of the recording. Each must contain at least four seconds of samples. For example, compare known eyes-open and eyes-closed periods; the viewer does not identify these conditions.</p>
-                            <p class="viewer-help" id="selection-help">To select on a graph, choose A or B, then click two endpoints or drag across a trace below. Move the position slider between clicks to select a longer interval. Click the selected button again to cancel. You can also type times below.</p>
+                            <p class="viewer-help" id="selection-help">To select on a graph, choose A or B, then click two endpoints or drag across a trace above. Move the position slider between clicks to select a longer interval. Click the selected button again to cancel. You can also type times below.</p>
                             <div class="comparison-inputs">
                                 <fieldset>
                                     <legend>Interval A</legend>
@@ -239,8 +241,6 @@
                             </div>
                         </div>
                     </section>
-                    <p class="viewer-help" id="selection-status" role="status" aria-live="polite"></p>
-                    <div id="viewer-channels" class="viewer-channels" aria-label="Recorded signal channels"></div>
                 </div>
             </div>
         </section>

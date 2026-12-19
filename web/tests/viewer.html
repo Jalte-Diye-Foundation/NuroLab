@@ -283,6 +283,10 @@
                 showChannel("all");
                 check(signalRows.every(row => !row.hidden && frame.contentWindow.getComputedStyle(row).display !== "none"),
                     "All signals are shown only when requested");
+                check(doc.querySelector("#viewer-channels").getBoundingClientRect().bottom <=
+                    doc.querySelector(".viewer-analysis").getBoundingClientRect().top &&
+                    doc.querySelector("#selection-help").textContent.includes("trace above"),
+                    "Signal traces appear above the band-power section and selection instructions match");
                 const view = frame.contentWindow;
                 const originalFrame = view.requestAnimationFrame;
                 const originalCancel = view.cancelAnimationFrame;

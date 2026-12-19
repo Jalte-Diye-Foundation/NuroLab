@@ -19,6 +19,7 @@ page. Playback shows recorded signals, not a live device; channel
 traces are automatically scaled to the visible five-second window and their
 visible value ranges and units are shown. The first channel is displayed by
 default; the signal-channel selector can show another channel or all channels.
+The signal traces appear above the band-power analysis section.
 This display choice does not change the channel chosen for analysis. On CSV
 rate changes, the display selection is retained; opening a new file resets it
 to the first channel. Drag or swipe a trace horizontally to pan only that
