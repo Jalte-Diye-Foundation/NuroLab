@@ -56,6 +56,8 @@ h1 em { color: var(--brand-blue); font-style: normal; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 22px; min-height: 47px; padding: 0 18px; border: 0; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; }
 .button-primary { background: var(--brand-blue); color: #fff; }
 .button-primary:hover { background: var(--brand-blue-dark); }
+.hero-actions .button-primary { background: #336691; }
+.hero-actions .button-primary:hover { background: #254e70; }
 .text-link { font-size: 13px; font-weight: 700; text-decoration: none; color: var(--brand-blue); }
 .hero-note { margin: 36px 0 0; color: #616161; font-size: 12px; }
 .signal-card { overflow: hidden; padding: 26px; border: 1px solid #e7dfd2; border-radius: 16px; background: #fff; color: #30485d; }
@@ -110,7 +112,8 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .footer-description a { padding: 2px 4px; font-weight: 600; box-decoration-break: clone; }
 .footer-description a:hover, .footer-links a:hover { background: #d3e8f6; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
-.footer-links a { padding: 6px 10px; font-size: 14px; font-weight: 600; }
+.footer-links a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
+.footer-links img { display: block; flex: 0 0 18px; object-fit: contain; }
 .footer-logo { display: block; width: 110px; height: 55px; object-fit: cover; object-position: center; }
 .auth-page { max-width: 560px; padding: 48px 5%; }
 .auth-card { margin-top: 24px; padding: 32px; border: 1px solid #e1e9ef; border-radius: 13px; background: #fff; }
@@ -145,8 +148,8 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
     .footer-description { grid-area: description; }
     .site-footer > a { grid-area: logo; justify-self: end; }
     .footer-logo { width: clamp(46px, 20vw, 80px); height: clamp(23px, 10vw, 40px); }
-    .footer-links { grid-area: links; flex-wrap: nowrap; gap: clamp(4px, 2.5vw, 12px); }
-    .footer-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 3px; font-size: 13px; }
+    .footer-links { grid-area: links; flex-wrap: nowrap; gap: clamp(6px, 2.5vw, 16px); }
+    .footer-links a { flex-direction: column; justify-content: center; gap: 4px; min-width: clamp(44px, 16vw, 64px); min-height: 56px; padding: 6px 3px; font-size: 12px; }
 }
 @media (max-width: 480px) {
     .brand { flex-wrap: wrap; font-size: clamp(10px, 3vw, 12px); }
