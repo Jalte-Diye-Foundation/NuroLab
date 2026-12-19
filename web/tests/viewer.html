@@ -167,6 +167,13 @@
                     logo.getAttribute("src") === "web/assets/nurolab-wordmark.png" &&
                     frame.contentWindow.getComputedStyle(logo).objectFit === "contain"),
                     "Header and footer display the complete Nurolab wordmark");
+                const originalTheme = doc.documentElement.dataset.theme;
+                for (const theme of ["light", "dark"]) {
+                    doc.documentElement.dataset.theme = theme;
+                    check(logos.every(logo => frame.contentWindow.getComputedStyle(logo).backgroundColor === "rgba(0, 0, 0, 0)"),
+                        `Logo backgrounds are transparent in ${theme} theme`);
+                }
+                doc.documentElement.dataset.theme = originalTheme;
                 const viewer = doc.querySelector("#recording-viewer");
                 check(viewer.hidden, "Viewer is hidden before a file is selected");
                 let chooserOpened = false;
