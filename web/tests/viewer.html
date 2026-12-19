@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Recording viewer tests</title></head>
+<body>
+    <h1>Recording viewer tests</h1>
+    <pre id="results">Running...</pre>
+    <iframe src="../../index.html" title="Viewer under test"></iframe>
+    <script>
+        const results = document.querySelector("#results");
+        const frame = document.querySelector("iframe");
+        frame.addEventListener("load", async () => {
+            const doc = frame.contentDocument;
+            const status = doc.querySelector("#viewer-status");
+            const input = doc.querySelector("#recording-file");
+            const checks = [];
+            function check(condition, message) {
+                if (!condition) throw new Error(message);
+                checks.push(`PASS ${message}`);
+            }
+            function waitForRecording() {
+                return new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("Timed out reading the file"));
+                    }, 5000);
+                    const observer = new MutationObserver(() => {
+                        if (status.textContent !== "Reading recording locally...") {
+                            clearTimeout(timeout);
+                            observer.disconnect();
+                            resolve(status.textContent);
+                        }
+                    });
+                    observer.observe(status, { childList: true });
+                });
+            }
+            async function open(name, data) {
+                const changed = waitForRecording();
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([data], name));
+                input.files = transfer.files;
+                input.dispatchEvent(new Event("change", { bubbles: true }));
+                return changed;
+            }
+            function edf() {
+                const pad = (value, length) => String(value).padEnd(length, " ");
+                let header = pad("0", 8) + pad("", 80) + pad("", 80) + pad("", 8) + pad("", 8) +
+                    pad(768, 8) + pad("", 44) + pad(2, 8) + pad(1, 8) + pad(2, 4);
+                const fields = [
+                    [["Fp1", "Cz"], 16], [["", ""], 80], [["uV", "uV"], 8],
+                    [["-100", "-100"], 8], [["100", "100"], 8],
+                    [["-100", "-100"], 8], [["100", "100"], 8],
+                    [["", ""], 80], [["2", "1"], 8], [["", ""], 32],
+                ];
+                for (const [values, width] of fields) for (const value of values) header += pad(value, width);
+                const bytes = new Uint8Array(header.length + 12);
+                for (let i = 0; i < header.length; i += 1) bytes[i] = header.charCodeAt(i);
+                const view = new DataView(bytes.buffer);
+                [0, 50, -50, 100, -100, 25].forEach((value, i) => view.setInt16(header.length + i * 2, value, true));
+                return bytes;
+            }
+            function bdf() {
+                const edfBytes = edf();
+                const bytes = new Uint8Array(768 + 18);
+                bytes.set(edfBytes.subarray(0, 768));
+                bytes.set([255, 66, 73, 79, 83, 69, 77, 73]);
+                [0, 50, -50, 100, -100, 25].forEach((value, i) => {
+                    bytes[768 + i * 3] = value & 255;
+                    bytes[769 + i * 3] = (value >> 8) & 255;
+                    bytes[770 + i * 3] = (value >> 16) & 255;
+                });
+                return bytes;
+            }
+            try {
+                let chooserOpened = false;
+                const originalClick = input.click;
+                input.click = () => { chooserOpened = true; };
+                doc.querySelector("#choose-recording").click();
+                input.click = originalClick;
+                check(chooserOpened, "Upload button opens the file chooser");
+                check((await open("timed.csv", "time,Fp1,Cz\n0,1,-1\n0.5,2,-2\n1,3,-3\n")).startsWith("Recording ready"), "CSV with time loads");
+                check(doc.querySelectorAll(".viewer-channel").length === 2, "CSV creates one trace per channel");
+                check(doc.querySelector(".viewer-channel-info").textContent.includes("2 Hz"), "CSV time determines sampling rate");
+                const view = frame.contentWindow;
+                const originalFrame = view.requestAnimationFrame;
+                const originalCancel = view.cancelAnimationFrame;
+                let timestamp = 0;
+                const frames = new Promise(resolve => {
+                    view.requestAnimationFrame = callback => view.setTimeout(() => {
+                        timestamp += 100;
+                        callback(timestamp);
+                        if (timestamp >= 200) resolve();
+                    }, 0);
+                    view.cancelAnimationFrame = id => view.clearTimeout(id);
+                });
+                doc.querySelector("#viewer-play").click();
+                await frames;
+                doc.querySelector("#viewer-play").click();
+                view.requestAnimationFrame = originalFrame;
+                view.cancelAnimationFrame = originalCancel;
+                check(Number(doc.querySelector("#viewer-position").value) > 0, "Playback advances");
+                const position = doc.querySelector("#viewer-position");
+                position.value = "1";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector("#viewer-time").textContent.startsWith("0:01.0"), "Seeking updates the timeline");
+                check((await open("irregular.csv", "time,Fp1\n0,1\n1,2\n3,3\n")).startsWith("Recording ready"), "Irregular timestamps can be viewed by sample");
+                check(doc.querySelector("#viewer-play").disabled && doc.querySelector("#viewer-warning").textContent.includes("timestamps"), "Irregular timing is reported and not used");
+                const rows = ["Time,MV1"];
+                for (let i = 0; i <= 300; i += 1) {
+                    if (i === 150) rows.push("Time,MV1");
+                    rows.push(`${i < 150 ? i : i - 150},${i}`);
+                }
+                check((await open("repeated.csv", rows.join("\n"))).startsWith("Recording ready"), "Repeated headers and backwards times load");
+                check(doc.querySelector("#viewer-meta").textContent.includes("301 samples") && doc.querySelector("#viewer-warning").textContent.includes("Skipped 1"), "Repeated headers are counted without adding samples");
+                position.value = "300";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector(".viewer-channel-info").textContent.includes("45 to 300"), "Backwards timestamps do not reorder samples");
+                const override = waitForRecording();
+                doc.querySelector("#csv-rate").value = "2";
+                doc.querySelector("#csv-rate").dispatchEvent(new Event("change", { bubbles: true }));
+                await override;
+                check(!doc.querySelector("#viewer-play").disabled && doc.querySelector("#viewer-warning").textContent.includes("entered 2 Hz"), "Manual rate is explicitly identified when timestamps are ignored");
+                doc.querySelector("#csv-rate").value = "";
+                check((await open("missing.csv", "Fp1,Cz,\n1,2\n3,4,\n")).startsWith("Recording ready"), "CSV accepts an empty trailing header");
+                check(doc.querySelectorAll(".viewer-channel").length === 2, "Trailing empty column does not create a channel");
+                check(doc.querySelector("#viewer-time").textContent === "Sample 1 of 2", "CSV without timing displays sample numbers");
+                check(doc.querySelector("#viewer-play").disabled, "Timed playback is disabled when the rate is unknown");
+                position.value = "1";
+                position.dispatchEvent(new Event("input", { bubbles: true }));
+                check(doc.querySelector("#viewer-time").textContent === "Sample 2 of 2", "Sample navigation uses row numbers");
+                const reloaded = waitForRecording();
+                doc.querySelector("#csv-rate").value = "2";
+                doc.querySelector("#csv-rate").dispatchEvent(new Event("change", { bubbles: true }));
+                check((await reloaded).startsWith("Recording ready"), "Changing the CSV rate reloads the selected file");
+                check(!doc.querySelector("#viewer-play").disabled && doc.querySelector("#viewer-time").textContent.includes("0:01.0"), "Sampling rate enables a timed timeline");
+                check((await open("unlabeled.csv", "Fp1,\n1,8\n2,9\n")).includes("wrong number of columns"), "Data beneath an empty header is not discarded");
+                check((await open("test.edf", edf())).startsWith("Recording ready"), "EDF loads");
+                const channels = [...doc.querySelectorAll(".viewer-channel-info")].map(element => element.textContent);
+                check(channels[0].includes("2 Hz") && channels[0].includes("-100 to 100 uV"), "EDF decodes calibrated samples");
+                check(channels[1].includes("1 Hz") && channels[1].includes("-50 to 25 uV"), "EDF preserves per-channel rates");
+                check((await open("test.bdf", bdf())).startsWith("Recording ready"), "BDF loads");
+                check(doc.querySelector(".viewer-channel-info").textContent.includes("-100 to 100 uV"), "BDF decodes signed 24-bit samples");
+                const discontinuous = edf();
+                discontinuous.set(new TextEncoder().encode("EDF+D"), 192);
+                check((await open("discontinuous.edf", discontinuous)).includes("Discontinuous"), "Discontinuous EDF is rejected");
+                check((await open("bad.edf", "bad")).includes("incomplete"), "Truncated EDF is rejected");
+                results.textContent = checks.join("\n") + "\nAll tests passed.";
+                results.dataset.result = "passed";
+            } catch (error) {
+                results.textContent = checks.join("\n") + `\nFAIL ${error.message}`;
+                results.dataset.result = "failed";
+            }
+        });
+    </script>
+</body>
+</html>

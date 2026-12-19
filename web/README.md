@@ -7,9 +7,34 @@ email verification flows are not implemented. Do not use real or sensitive data.
 This setup is not suitable for public deployment.
 
 The GitHub Pages site uses the repository-root `index.html` and the shared
-assets in `web/assets/`. It is a static preview: accounts, uploads, analysis,
-and device connections are unavailable there. The Django template in
+assets in `web/assets/`. It is a static preview: accounts, server uploads,
+analysis, and device connections are unavailable there. The Django template in
 `web/templates/index.html` is only rendered by the local Django application.
+
+## Public recording viewer
+
+The public page can display locally selected continuous EDF/EDF+, BDF/BDF+,
+and CSV recordings. Files are read in the browser, not uploaded or saved by the
+page. Playback shows recorded signals, not a live device or analysis; channel
+traces are automatically scaled to the visible five-second window and their
+visible value ranges and units are shown. EDF/BDF channels retain their own
+sampling rates and physical units; annotation channels are omitted.
+Discontinuous EDF+/BDF+ is not supported.
+
+CSV files must be comma-separated, with a header and at least two numeric
+sample rows. Each signal column is a channel. A trailing empty header caused
+by an extra comma is accepted when it has no data. An optional column named
+`time`, `time_s`, or `seconds` gives uniformly spaced times in seconds.
+Repeated header rows are skipped and reported. Irregular or non-increasing
+timestamps are not used; the viewer preserves data row order and warns the
+user. Without usable timestamps or a sampling rate, it displays sample order
+and disables timed playback; enter the rate in Hz and leave the field to enable
+it. When timestamps are ignored, verify that the entered rate applies to the
+file before using timed playback.
+CSV values are displayed in their original units, which the viewer cannot infer.
+The viewer cannot determine whether values are raw signals or derived features.
+Maximum file size is 128 MiB for EDF/BDF and 20 MiB for CSV. Recordings are
+limited to 64 channels and 16 million values.
 
 ## Setup on Windows
 
@@ -68,6 +93,10 @@ interrupted processes may leave temporary files behind. This development setup
 is not designed to protect sensitive recordings.
 
 ## Tests
+
+From the repository root, run `python -m http.server 8000` and open
+http://localhost:8000/web/tests/viewer.html to run the public recording viewer's
+CSV, EDF/BDF, playback, and validation tests.
 
 The tests use an in-memory SQLite database and do not test PostgreSQL:
 
