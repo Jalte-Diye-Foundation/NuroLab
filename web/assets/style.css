@@ -143,15 +143,17 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .viewer-analysis-controls .button:disabled { opacity: .6; cursor: wait; }
 .viewer-channel-controls { margin-top: 12px; }
 .cluster-controls { display: grid; grid-template-columns: 80px minmax(0, max-content); align-items: end; gap: 8px 10px; }
-.cluster-controls label { grid-column: 1 / -1; }
+.cluster-controls label, .cluster-controls input[type="range"], .cluster-controls #cluster-range-info { grid-column: 1 / -1; }
+.cluster-controls input[type="range"] { width: 100%; accent-color: var(--brand-blue); }
+.cluster-controls #cluster-range-info { margin: 0; }
 .analysis-confirm { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; line-height: 1.5; }
 .analysis-confirm input { margin: 2px 0 0; }
 .viewer-analysis .viewer-status:empty { display: none; }
 .viewer-analysis .bands { max-width: 500px; }
-.analysis-band-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
-.analysis-band-layout .bands { flex: 1 1 260px; min-width: 0; }
+.analysis-band-layout { --composition-height: 146px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.analysis-band-layout .bands { flex: 1 1 260px; min-width: 0; height: var(--composition-height); grid-template-rows: repeat(5, minmax(0, 1fr)); }
 .analysis-pie-figure { margin: 0; text-align: center; color: #526473; font-size: 12px; }
-.analysis-pie { width: 180px; height: 180px; border-radius: 50%; }
+.analysis-pie { width: var(--composition-height); height: var(--composition-height); border-radius: 50%; }
 .analysis-pie-figure figcaption { margin-top: 8px; }
 .interval-comparison { margin-top: 24px; padding-top: 18px; border-top: 1px solid #dce5ec; }
 .interval-comparison h4 { margin: 0; font-size: 14px; }
@@ -252,5 +254,9 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
     .research-note > a { margin-left: 0; }
     .comparison-table th, .comparison-table td { padding-right: 4px; padding-left: 4px; }
     .visual-track, .difference-track { width: 44px; }
+}
+@media (max-width: 600px) {
+    .analysis-pie-figure { flex-basis: 100%; }
+    .analysis-pie { margin: 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

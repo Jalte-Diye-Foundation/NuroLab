@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Nurolab | Research application prototype</title>
     <script src="web/assets/theme.js"></script>
-    <link rel="stylesheet" href="web/assets/style.css?v=31">
+    <link rel="stylesheet" href="web/assets/style.css?v=32">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -204,16 +204,26 @@
                         </div>
                         <div class="interval-comparison">
                             <h4>Explore similar intervals</h4>
-                            <p class="viewer-help" id="cluster-duration-help">Group consecutive intervals by their five-band composition using the selected channel and confirmation above. Choose at least 4 seconds; the channel must contain 4 to 1,000 complete intervals. A 4-second interval uses one spectral window, with no averaging across windows. Longer intervals may require more processing. Grouping runs locally.</p>
+                            <p class="viewer-help" id="cluster-duration-help">Group consecutive intervals by their five-band composition using the selected channel and confirmation above. Choose at least 4 seconds; the channel must contain 4 to 1,000 complete intervals. Changing the duration updates the groups automatically. A 4-second interval uses one spectral window, with no averaging across windows. Longer recordings may take time to process locally.</p>
                             <p class="viewer-help">The algorithm forces two groups even when no meaningful difference exists. Group numbers are arbitrary: they do not identify eyes-open, eyes-closed, emotions, or medical conditions. Noise and artifacts can drive the grouping.</p>
                             <div class="viewer-analysis-controls cluster-controls">
-                                <label for="cluster-duration">Interval duration (seconds)</label>
+                                <label for="cluster-duration-slider">Interval duration (seconds)</label>
+                                <input id="cluster-duration-slider" type="range" min="4" max="4" step="any" value="4" aria-describedby="cluster-duration-help cluster-range-info" disabled>
+                                <span class="viewer-help" id="cluster-range-info">Select a valid channel to set the slider range.</span>
+                                <label for="cluster-duration">Exact duration (seconds)</label>
                                 <input id="cluster-duration" type="number" min="4" step="any" value="4" aria-describedby="cluster-duration-help">
                                 <button class="button button-primary" id="cluster-button" type="button">Group similar intervals</button>
                             </div>
                             <p class="viewer-status" id="cluster-status" role="status" aria-live="polite"></p>
                             <div id="cluster-output" hidden>
                                 <p class="viewer-help" id="cluster-summary"></p>
+                                <figure class="group-timeline">
+                                    <figcaption>Group assignments over time</figcaption>
+                                    <div class="group-timeline-legend"><span><i class="swatch group-one" aria-hidden="true"></i>Group 1</span><span><i class="swatch group-two" aria-hidden="true"></i>Group 2</span></div>
+                                    <div class="group-timeline-strip" id="cluster-strip" aria-hidden="true"></div>
+                                    <div class="group-timeline-axis"><span>0 s</span><span id="cluster-strip-end"></span></div>
+                                    <p class="viewer-help">Each equal-width segment represents one complete interval. Exact times are in the table below.</p>
+                                </figure>
                                 <p class="viewer-help">Band bars use the same 0–100% scale. Magenta is group 1; teal is group 2. Group 2 minus group 1 uses an adaptive centered scale: red means an increase, blue a decrease. Nonzero changes too small to see get a minimum-size marker. Do not compare difference-bar lengths across tables. Colors indicate direction, not a better or worse result. Scroll the table sideways if needed.</p>
                                 <p class="viewer-help" id="cluster-difference-scale"></p>
                                 <div class="comparison-table-wrap">
@@ -223,13 +233,6 @@
                                         <tbody id="cluster-bands"></tbody>
                                     </table>
                                 </div>
-                                <figure class="group-timeline">
-                                    <figcaption>Group assignments over time</figcaption>
-                                    <div class="group-timeline-legend"><span><i class="swatch group-one" aria-hidden="true"></i>Group 1</span><span><i class="swatch group-two" aria-hidden="true"></i>Group 2</span></div>
-                                    <div class="group-timeline-strip" id="cluster-strip" aria-hidden="true"></div>
-                                    <div class="group-timeline-axis"><span>0 s</span><span id="cluster-strip-end"></span></div>
-                                    <p class="viewer-help">Each equal-width segment represents one complete interval. Exact times are in the table below.</p>
-                                </figure>
                                 <div class="comparison-table-wrap cluster-timeline">
                                     <table class="comparison-table feature-table">
                                         <caption>Interval assignments</caption>
@@ -264,6 +267,6 @@
         <a href="#overview" aria-label="Nurolab overview"><img class="footer-logo" src="web/assets/nurolab-wordmark.png" alt=""></a>
     </footer>
     <script src="web/assets/signal.js" defer></script>
-    <script src="web/assets/viewer.js?v=18" defer></script>
+    <script src="web/assets/viewer.js?v=19" defer></script>
 </body>
 </html>

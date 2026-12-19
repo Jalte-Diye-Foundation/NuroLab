@@ -107,6 +107,13 @@ significance. A larger share may reflect a decrease in other bands rather
 than an increase in that band's absolute power. The viewer does not identify
 recording conditions, emotions, or medical conditions.
 
+The grouping duration slider is bounded by the selected channel's data and the
+4–1,000 interval limit. An adjacent field allows precise durations. Changing
+either control automatically recomputes grouping, with updates throttled while
+the control moves; processing time depends on the recording. A new change
+cancels any in-progress grouping. Earlier results remain visible and are marked
+as such until the updated grouping finishes.
+
 For interval comparison, choose "Select A on graph" or "Select B on graph"
 and click two endpoints on any trace, or drag across a trace in either
 direction. Selection mode takes precedence over panning. Playback pauses during

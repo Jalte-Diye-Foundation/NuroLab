@@ -40,6 +40,8 @@
     const compareFeatures = document.querySelector("#compare-features");
     const compareDifferenceScale = document.querySelector("#compare-difference-scale");
     const clusterDuration = document.querySelector("#cluster-duration");
+    const clusterSlider = document.querySelector("#cluster-duration-slider");
+    const clusterRangeInfo = document.querySelector("#cluster-range-info");
     const clusterButton = document.querySelector("#cluster-button");
     const clusterStatus = document.querySelector("#cluster-status");
     const clusterOutput = document.querySelector("#cluster-output");
@@ -67,6 +69,7 @@
     let analysisRun = 0;
     let comparisonRun = 0;
     let clusterRun = 0;
+    let clusterTimer = 0;
     let selectionGroup = null;
     let selectionAnchor = null;
     let selectionOriginal = null;
@@ -90,12 +93,54 @@
         compareStatus.classList.remove("error");
     }
 
-    function resetClustering() {
+    function resetClustering(keepTimer = false, keepOutput = false) {
+        if (!keepTimer) {
+            clearTimeout(clusterTimer);
+            clusterTimer = 0;
+        }
         clusterRun += 1;
         clusterButton.disabled = false;
-        clusterOutput.hidden = true;
+        if (!keepOutput) clusterOutput.hidden = true;
         clusterStatus.textContent = "";
         clusterStatus.classList.remove("error");
+    }
+
+    function updateClusterSlider() {
+        const channel = recording && analysisChannel.value !== ""
+            ? recording.channels[Number(analysisChannel.value)] : null;
+        if (!channel || !Number.isFinite(channel.rate) || channel.rate <= 90 || channel.rate > 4096) {
+            clusterSlider.disabled = true;
+            clusterRangeInfo.textContent = "Select a channel with a valid sampling rate to set the slider range.";
+            return;
+        }
+        const requiredSize = Math.floor(channel.values.length / 1001) + 1;
+        const min = requiredSize <= Math.ceil(channel.rate * 4) ? 4 : requiredSize / channel.rate;
+        const max = Math.floor(channel.values.length / 4) / channel.rate;
+        if (max < min) {
+            clusterSlider.disabled = true;
+            clusterRangeInfo.textContent = "At least four complete intervals of 4 seconds are required.";
+            return;
+        }
+        clusterSlider.min = String(min);
+        clusterSlider.max = String(max);
+        clusterSlider.value = clusterDuration.value;
+        clusterSlider.disabled = min === max;
+        const duration = Number(clusterDuration.value);
+        const outside = !clusterDuration.value || !Number.isFinite(duration) || duration < min || duration > max;
+        clusterRangeInfo.textContent = `Slider range: approximately ${Number(min.toFixed(3))}–${Number(max.toFixed(3))} seconds.` +
+            (outside ? " The exact duration is outside this range." : "");
+    }
+
+    function scheduleClustering() {
+        resetClustering(true, true);
+        clusterStatus.textContent = clusterOutput.hidden
+            ? "Updating groups..." : "Updating groups... Previous results use the earlier duration.";
+        if (!clusterTimer) {
+            clusterTimer = setTimeout(() => {
+                clusterTimer = 0;
+                groupIntervals(true);
+            }, 120);
+        }
     }
 
     function fft(real, imaginary) {
@@ -712,6 +757,7 @@
         analysisChannel.replaceChildren(new Option("Select a channel", ""));
         viewerChannel.replaceChildren();
         recording = null;
+        updateClusterSlider();
         content.hidden = true;
         channelContainer.replaceChildren();
         status.classList.remove("error");
@@ -920,13 +966,24 @@
         resetComparison();
         resetClustering();
         analysisConfirm.checked = false;
+        updateClusterSlider();
     });
     analysisConfirm.addEventListener("change", () => {
         resetAnalysis();
         resetComparison();
         resetClustering();
     });
-    clusterDuration.addEventListener("input", resetClustering);
+    clusterDuration.addEventListener("input", () => {
+        updateClusterSlider();
+        scheduleClustering();
+    });
+    clusterSlider.addEventListener("input", () => {
+        const duration = Math.max(Number(clusterSlider.min), Math.min(Number(clusterSlider.max),
+            Number(Number(clusterSlider.value).toFixed(3))));
+        clusterDuration.value = String(duration);
+        updateClusterSlider();
+        scheduleClustering();
+    });
     intervalInputs.forEach(input => input.addEventListener("input", () => {
         resetComparison();
         if (selectionGroup !== null) {
@@ -1081,8 +1138,8 @@
         }
     });
 
-    clusterButton.addEventListener("click", async () => {
-        resetClustering();
+    async function groupIntervals(keepOutput = false) {
+        resetClustering(false, keepOutput);
         const run = clusterRun;
         try {
             if (!recording || recording.sampleOnly) throw new Error("Enter a known sampling rate before grouping intervals.");
@@ -1107,7 +1164,8 @@
                 throw new Error(`This recording has more than 1,000 intervals; increase the duration to at least approximately ${Number(minDuration.toFixed(6))} seconds.`);
             }
             clusterButton.disabled = true;
-            clusterStatus.textContent = "Grouping locally...";
+            clusterStatus.textContent = clusterOutput.hidden
+                ? "Grouping locally..." : "Grouping locally... Previous results use the earlier duration.";
             const shares = [];
             for (let i = 0; i < count; i += 1) {
                 let result;
@@ -1183,12 +1241,14 @@
             clusterStatus.textContent = "Grouping complete.";
         } catch (error) {
             if (run !== clusterRun) return;
+            clusterOutput.hidden = true;
             clusterStatus.classList.add("error");
             clusterStatus.textContent = `Unable to group intervals: ${error.message}`;
         } finally {
             if (run === clusterRun) clusterButton.disabled = false;
         }
-    });
+    }
+    clusterButton.addEventListener("click", () => groupIntervals());
 
     playButton.addEventListener("click", () => {
         if (!recording) return;
