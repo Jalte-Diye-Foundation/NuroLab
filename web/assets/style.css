@@ -166,7 +166,7 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .auth-switch { margin: 24px 0 0; font-size: 13px; }
 :focus-visible { outline: 3px solid #0073bd; outline-offset: 3px; }
 @media (min-width: 1100px) {
-    .workspace .section-heading > p { max-width: none; }
+    .workspace .section-heading > p, .recording-viewer .section-heading > p { max-width: none; }
 }
 @media (max-width: 1100px) {
     .topbar { gap: 20px; flex-wrap: wrap; }

@@ -3,6 +3,7 @@
 
     const fileInput = document.querySelector("#recording-file");
     const chooseButton = document.querySelector("#choose-recording");
+    const viewer = document.querySelector("#recording-viewer");
     const rateInput = document.querySelector("#csv-rate");
     const status = document.querySelector("#viewer-status");
     const content = document.querySelector("#viewer-content");
@@ -523,7 +524,8 @@
     fileInput.addEventListener("change", () => {
         if (!fileInput.files.length) return;
         selectedFile = fileInput.files[0];
-        document.querySelector("#recording-viewer").scrollIntoView({ block: "start" });
+        viewer.hidden = false;
+        viewer.scrollIntoView({ block: "start" });
         loadRecording(selectedFile);
     });
     rateInput.addEventListener("change", () => {

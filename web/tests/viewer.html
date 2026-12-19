@@ -94,13 +94,19 @@
                 return bytes;
             }
             try {
+                const viewer = doc.querySelector("#recording-viewer");
+                check(viewer.hidden, "Viewer is hidden before a file is selected");
                 let chooserOpened = false;
                 const originalClick = input.click;
                 input.click = () => { chooserOpened = true; };
                 doc.querySelector("#choose-recording").click();
                 input.click = originalClick;
                 check(chooserOpened, "Upload button opens the file chooser");
+                input.dispatchEvent(new Event("change", { bubbles: true }));
+                check(viewer.hidden, "Viewer remains hidden when no file is selected");
+                check((await open("bad.edf", "bad")).includes("incomplete") && !viewer.hidden, "Viewer shows errors after selecting an invalid file");
                 check((await open("timed.csv", "time,Fp1,Cz\n0,1,-1\n0.5,2,-2\n1,3,-3\n")).startsWith("Recording ready"), "CSV with time loads");
+                check(!viewer.hidden, "Viewer is visible after a recording loads");
                 check(doc.querySelectorAll(".viewer-channel").length === 2, "CSV creates one trace per channel");
                 check(doc.querySelector(".viewer-channel-info").textContent.includes("2 Hz"), "CSV time determines sampling rate");
                 const view = frame.contentWindow;
