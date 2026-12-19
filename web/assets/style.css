@@ -1,6 +1,11 @@
 :root {
     --brand-blue: #004f8f;
     --brand-blue-dark: #003a6b;
+    --band-delta: #8062bf;
+    --band-theta: #168fc4;
+    --band-alpha: #004f8f;
+    --band-beta: #a87933;
+    --band-gamma: #c94588;
     color-scheme: light;
     font-family: "Roboto", "Segoe UI", Arial, sans-serif;
     color: #30485d;
@@ -72,11 +77,11 @@ h1 em { color: var(--brand-blue); font-style: normal; }
 .band > span:last-child { text-align: right; }
 .track { height: 6px; overflow: hidden; border-radius: 8px; background: #e5ebf0; }
 .fill { display: block; height: 100%; border-radius: inherit; }
-.delta { width: 10%; background: #8062bf; }
-.theta { width: 15%; background: #168fc4; }
-.alpha { width: 40%; background: var(--brand-blue); }
-.beta { width: 25%; background: #a87933; }
-.gamma { width: 10%; background: #c94588; }
+.delta { width: 10%; background: var(--band-delta); }
+.theta { width: 15%; background: var(--band-theta); }
+.alpha { width: 40%; background: var(--band-alpha); }
+.beta { width: 25%; background: var(--band-beta); }
+.gamma { width: 10%; background: var(--band-gamma); }
 .signal-caption { margin: 20px 0 0; color: #616161; font-size: 12px; line-height: 1.5; }
 .workspace { padding: 0 0 80px; }
 .section-heading { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 26px; }
@@ -143,6 +148,11 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .analysis-confirm input { margin: 2px 0 0; }
 .viewer-analysis .viewer-status:empty { display: none; }
 .viewer-analysis .bands { max-width: 500px; }
+.analysis-band-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.analysis-band-layout .bands { flex: 1 1 260px; min-width: 0; }
+.analysis-pie-figure { margin: 0; text-align: center; color: #526473; font-size: 12px; }
+.analysis-pie { width: 180px; height: 180px; border-radius: 50%; }
+.analysis-pie-figure figcaption { margin-top: 8px; }
 .interval-comparison { margin-top: 24px; padding-top: 18px; border-top: 1px solid #dce5ec; }
 .interval-comparison h4 { margin: 0; font-size: 14px; }
 .comparison-inputs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }

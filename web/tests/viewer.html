@@ -405,6 +405,34 @@
                 const scipyReference = [5.0198, 27.33, 55.7756, 8.9241, 2.9505];
                 check(percentages.length === 5 && percentages.every((value, i) => Math.abs(value - scipyReference[i]) < 0.11), "Mixed-frequency percentages match SciPy Welch");
                 check(Math.abs(percentages.reduce((a, b) => a + b, 0) - 100) < 1e-8, "Band percentages total 100%");
+                const pie = doc.querySelector("#analysis-pie");
+                const pieMatchesBands = () => {
+                    const rows = [...doc.querySelectorAll("#analysis-bands .band")];
+                    const slices = [...pie.style.backgroundImage.matchAll(/var\(--band-(\w+)\) ([\d.]+)% ([\d.]+)%/g)];
+                    let start = 0;
+                    return slices.length === rows.length && rows.every((row, i) => {
+                        const name = row.firstElementChild.textContent;
+                        const value = parseFloat(row.lastElementChild.textContent);
+                        const slice = slices[i];
+                        const matches = slice[1] === name.toLowerCase() &&
+                            Math.abs(Number(slice[2]) - start) < 0.001 &&
+                            Math.abs(Number(slice[3]) - start - value) < 0.001 &&
+                            pie.getAttribute("aria-label").includes(`${name} ${value.toFixed(1)}%`) &&
+                            frame.contentWindow.getComputedStyle(pie).backgroundImage.includes(
+                                frame.contentWindow.getComputedStyle(row.querySelector(".fill")).backgroundColor);
+                        start += value;
+                        return matches;
+                    }) && Math.abs(start - 100) < 0.001;
+                };
+                check(pieMatchesBands(), "Pie slices, colors and accessible labels match the displayed band percentages");
+                for (const width of [320, 375, 1200]) {
+                    frame.style.width = `${width}px`;
+                    const bounds = pie.getBoundingClientRect();
+                    check(bounds.width === 180 && bounds.left >= 0 && bounds.right <= width &&
+                        doc.querySelector("#analysis-output").scrollWidth <= doc.querySelector("#analysis-output").clientWidth,
+                        `Band composition pie fits at ${width}px`);
+                }
+                frame.style.width = "";
                 const featureReference = [0.107383, 3.062494, 0.478192, 2.040820, 1.149934];
                 const analyzedFeatures = [...doc.querySelectorAll("#analysis-features tr")];
                 check(analyzedFeatures.length === 5 && analyzedFeatures.every((row, i) =>
@@ -479,6 +507,9 @@
                 setIntervals(["0", "5.2", "6", "11.2"]);
                 check((await compare()).includes("Confirm"), "Comparison requires raw EEG confirmation");
                 confirm.click();
+                check((await analyze()) === "Analysis complete." && pieMatchesBands() &&
+                    [...doc.querySelectorAll("#analysis-bands .band > span:last-child")].some(value => value.textContent === "0.0%"),
+                    "Pie updates for a new recording and handles zero-sized bands");
                 check((await compare()) === "Comparison complete.", "Interval comparison completes");
                 const comparedBands = [...doc.querySelectorAll("#compare-bands tr")].map(row => [...row.cells].map(cell => cell.textContent));
                 const alpha = comparedBands.find(row => row[0] === "Alpha");

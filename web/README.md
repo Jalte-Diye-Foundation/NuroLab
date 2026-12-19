@@ -66,6 +66,8 @@ are omitted. The summed spectral bins are normalized across delta 0.5–4 Hz,
 theta 4–8 Hz, alpha 8–13 Hz, beta 13–30 Hz, and gamma 30–45 Hz; upper boundaries
 are exclusive except 45 Hz. The percentages describe only the 0.5–45 Hz range.
 They are not diagnostic, and no artifact removal is performed.
+The whole-recording pie chart uses the same rounded percentages and band colors
+as the adjacent bars; its slices describe relative power within that range.
 
 Whole-recording analysis and interval comparison also report beta/(alpha +
 theta), theta/beta, (delta + theta)/(alpha + beta + gamma), alpha/theta, and

@@ -26,6 +26,7 @@
     const analysisOutput = document.querySelector("#analysis-output");
     const analysisSummary = document.querySelector("#analysis-summary");
     const analysisBands = document.querySelector("#analysis-bands");
+    const analysisPie = document.querySelector("#analysis-pie");
     const analysisFeatures = document.querySelector("#analysis-features");
     const intervalInputs = ["a-start", "a-end", "b-start", "b-end"]
         .map(id => document.querySelector(`#interval-${id}`));
@@ -963,6 +964,9 @@
             const result = await bandPower(channel, () => run !== analysisRun);
             if (run !== analysisRun || !result) return;
             analysisBands.replaceChildren();
+            let cumulative = 0;
+            const slices = [];
+            const descriptions = [];
             frequencyBands.forEach(([name], index) => {
                 const band = document.createElement("div");
                 band.className = "band";
@@ -973,6 +977,10 @@
                 const fill = document.createElement("span");
                 fill.className = `fill ${name.toLowerCase()}`;
                 const percentage = result.rounded[index] / 10;
+                const start = cumulative;
+                cumulative += result.rounded[index];
+                slices.push(`var(--band-${name.toLowerCase()}) ${start / 10}% ${cumulative / 10}%`);
+                descriptions.push(`${name} ${percentage.toFixed(1)}%`);
                 fill.style.width = `${percentage}%`;
                 track.append(fill);
                 const value = document.createElement("span");
@@ -980,6 +988,8 @@
                 band.append(label, track, value);
                 analysisBands.append(band);
             });
+            analysisPie.style.backgroundImage = `conic-gradient(${slices.join(", ")})`;
+            analysisPie.setAttribute("aria-label", `Relative band power: ${descriptions.join(", ")}.`);
             renderFeatures(analysisFeatures, [result]);
             analysisSummary.textContent = `${channel.label} · ${Number(channel.rate.toPrecision(6))} Hz · Welch: ${result.segments} overlapping four-second windows · analyzed ${formatTime(result.coveredSamples / channel.rate)} of ${formatTime(channel.values.length / channel.rate)} (complete windows only)`;
             analysisOutput.hidden = false;
