@@ -17,7 +17,11 @@ The public page can display locally selected continuous EDF/EDF+, BDF/BDF+,
 and CSV recordings. Files are read in the browser, not uploaded or saved by the
 page. Playback shows recorded signals, not a live device; channel
 traces are automatically scaled to the visible five-second window and their
-visible value ranges and units are shown. EDF/BDF channels retain their own
+visible value ranges and units are shown. The first channel is displayed by
+default; the signal-channel selector can show another channel or all channels.
+This display choice does not change the channel chosen for analysis. On CSV
+rate changes, the display selection is retained; opening a new file resets it
+to the first channel. EDF/BDF channels retain their own
 sampling rates and physical units; annotation channels are omitted.
 Discontinuous EDF+/BDF+ is not supported.
 

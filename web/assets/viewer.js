@@ -17,6 +17,7 @@
     const windowOutput = document.querySelector("#viewer-window");
     const explanation = document.querySelector("#viewer-explanation");
     const channelContainer = document.querySelector("#viewer-channels");
+    const viewerChannel = document.querySelector("#viewer-channel-select");
     const analysisChannel = document.querySelector("#analysis-channel");
     const analysisConfirm = document.querySelector("#analysis-confirm");
     const analysisButton = document.querySelector("#analysis-button");
@@ -593,6 +594,7 @@
         positionInput.value = String(position);
         positionInput.setAttribute("aria-valuetext", positionText);
         recording.channels.forEach(channel => {
+            if (channel.row.hidden) return;
             const canvas = channel.canvas;
             const width = Math.max(1, Math.round(canvas.clientWidth));
             const height = 85;
@@ -677,7 +679,8 @@
         else frameId = requestAnimationFrame(frame);
     }
 
-    async function loadRecording(file) {
+    async function loadRecording(file, preserveVisibleChannel = false) {
+        const previousChannel = preserveVisibleChannel ? viewerChannel.value : "0";
         const currentLoad = ++loadId;
         pause();
         resetAnalysis();
@@ -688,6 +691,7 @@
         intervalInputs.forEach(input => { input.value = ""; });
         analysisConfirm.checked = false;
         analysisChannel.replaceChildren(new Option("Select a channel", ""));
+        viewerChannel.replaceChildren();
         recording = null;
         content.hidden = true;
         channelContainer.replaceChildren();
@@ -732,8 +736,10 @@
             recording.channels.forEach((channel, index) => {
                 const option = new Option(channel.label, String(index));
                 analysisChannel.add(option);
+                viewerChannel.add(new Option(channel.label, String(index)));
                 const row = document.createElement("div");
                 row.className = "viewer-channel";
+                channel.row = row;
                 const info = document.createElement("div");
                 info.className = "viewer-channel-info";
                 const label = document.createElement("strong");
@@ -803,6 +809,11 @@
                 row.append(info, channel.canvas);
                 channelContainer.append(row);
             });
+            viewerChannel.add(new Option("All channels", "all"));
+            viewerChannel.value = [...viewerChannel.options].some(option => option.value === previousChannel) ? previousChannel : "0";
+            recording.channels.forEach((channel, index) => {
+                channel.row.hidden = viewerChannel.value !== "all" && viewerChannel.value !== String(index);
+            });
             content.hidden = false;
             status.textContent = recording.sampleOnly
                 ? "Recording ready. Browse samples or enter the sampling rate for timed playback."
@@ -833,9 +844,20 @@
         loadRecording(null);
     });
     rateInput.addEventListener("change", () => {
-        if (selectedFile && selectedFile.name.toLowerCase().endsWith(".csv")) loadRecording(selectedFile);
+        if (selectedFile && selectedFile.name.toLowerCase().endsWith(".csv")) loadRecording(selectedFile, true);
     });
 
+    viewerChannel.addEventListener("change", () => {
+        if (!recording) return;
+        if (selectionDrag) {
+            selectionDrag = null;
+            selectionStatus.textContent = "Drag canceled. Click two endpoints or drag again.";
+        }
+        recording.channels.forEach((channel, index) => {
+            channel.row.hidden = viewerChannel.value !== "all" && viewerChannel.value !== String(index);
+        });
+        draw();
+    });
     analysisChannel.addEventListener("change", () => {
         resetAnalysis();
         resetComparison();

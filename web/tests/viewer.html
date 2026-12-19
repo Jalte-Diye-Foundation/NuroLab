@@ -128,6 +128,11 @@
                 select.value = "0";
                 select.dispatchEvent(new Event("change", { bubbles: true }));
             }
+            function showChannel(value) {
+                const select = doc.querySelector("#viewer-channel-select");
+                select.value = value;
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+            }
             function pointer(canvas, type, fraction) {
                 const rect = canvas.getBoundingClientRect();
                 canvas.dispatchEvent(new frame.contentWindow.PointerEvent(type, {
@@ -214,6 +219,19 @@
                     check((await cluster()) === "Grouping complete." &&
                         doc.querySelectorAll("#cluster-intervals tr").length === 8,
                         "The sample supports interval grouping");
+                    showChannel("1");
+                    check(doc.querySelector("#analysis-channel").value === "0" &&
+                        doc.querySelector("#analysis-confirm").checked && !doc.querySelector("#cluster-output").hidden &&
+                        !doc.querySelectorAll(".viewer-channel")[1].hidden,
+                        "Changing the displayed channel leaves analysis and results unchanged");
+                    const secondTrace = doc.querySelectorAll("#viewer-channels canvas")[1];
+                    secondTrace.setPointerCapture = () => {};
+                    doc.querySelector("#select-interval-a").click();
+                    clickTrace(secondTrace, 0.1);
+                    clickTrace(secondTrace, 0.9);
+                    check(Math.abs(Number(doc.querySelector("#interval-a-start").value) - 0.5) < 0.001 &&
+                        Math.abs(Number(doc.querySelector("#interval-a-end").value) - 4.5) < 0.001,
+                        "Graph selection works on the chosen visible channel");
                 } else {
                     checks.push("SKIP Hosted sample integration requires HTTP");
                 }
@@ -222,6 +240,17 @@
                 check(!viewer.hidden, "Viewer is visible after a recording loads");
                 check(doc.querySelectorAll(".viewer-channel").length === 2, "CSV creates one trace per channel");
                 check(doc.querySelector(".viewer-channel-info").textContent.includes("2 Hz"), "CSV time determines sampling rate");
+                const signalRows = [...doc.querySelectorAll(".viewer-channel")];
+                check(doc.querySelector("#viewer-channel-select").value === "0" && !signalRows[0].hidden &&
+                    signalRows[1].hidden && frame.contentWindow.getComputedStyle(signalRows[1]).display === "none",
+                    "Only the first signal is visible by default");
+                showChannel("1");
+                check(signalRows[0].hidden && !signalRows[1].hidden &&
+                    signalRows[1].querySelector(".viewer-channel-info").textContent.includes("-3 to -1"),
+                    "Selecting another channel displays and draws its signal");
+                showChannel("all");
+                check(signalRows.every(row => !row.hidden && frame.contentWindow.getComputedStyle(row).display !== "none"),
+                    "All signals are shown only when requested");
                 const view = frame.contentWindow;
                 const originalFrame = view.requestAnimationFrame;
                 const originalCancel = view.cancelAnimationFrame;
@@ -269,13 +298,21 @@
                 position.value = "1";
                 position.dispatchEvent(new Event("input", { bubbles: true }));
                 check(doc.querySelector("#viewer-time").textContent === "Sample 2 of 2", "Sample navigation uses row numbers");
+                showChannel("all");
                 const reloaded = waitForRecording();
                 doc.querySelector("#csv-rate").value = "2";
                 doc.querySelector("#csv-rate").dispatchEvent(new Event("change", { bubbles: true }));
                 check((await reloaded).startsWith("Recording ready"), "Changing the CSV rate reloads the selected file");
                 check(!doc.querySelector("#viewer-play").disabled && doc.querySelector("#viewer-time").textContent.includes("0:01.0"), "Sampling rate enables a timed timeline");
+                check(doc.querySelector("#viewer-channel-select").value === "all" &&
+                    [...doc.querySelectorAll(".viewer-channel")].every(row => !row.hidden),
+                    "Changing the CSV rate retains the visible channel selection");
                 check((await open("unlabeled.csv", "Fp1,\n1,8\n2,9\n")).includes("wrong number of columns"), "Data beneath an empty header is not discarded");
                 check((await open("test.edf", edf())).startsWith("Recording ready"), "EDF loads");
+                check(doc.querySelector("#viewer-channel-select").value === "0" &&
+                    doc.querySelectorAll(".viewer-channel")[1].hidden,
+                    "A newly opened recording resets to its first channel");
+                showChannel("all");
                 const channels = [...doc.querySelectorAll(".viewer-channel-info")].map(element => element.textContent);
                 check(channels[0].includes("2 Hz") && channels[0].includes("-100 to 100 uV"), "EDF decodes calibrated samples");
                 check(channels[1].includes("1 Hz") && channels[1].includes("-50 to 25 uV"), "EDF preserves per-channel rates");
@@ -580,6 +617,9 @@
                         viewer.scrollWidth <= viewer.clientWidth, `Recording analysis and signal use the available width at ${width}px`);
                     const sampleCard = doc.querySelector("#data");
                     check(sampleCard.scrollWidth <= sampleCard.clientWidth, `Sample controls fit the upload card at ${width}px`);
+                    const paragraphAlignment = frame.contentWindow.getComputedStyle(doc.querySelector("#viewer-explanation")).textAlign;
+                    check(width <= 800 ? paragraphAlignment === "justify" : paragraphAlignment !== "justify",
+                        `Paragraph alignment follows the screen width at ${width}px`);
                     const duration = doc.querySelector("#cluster-duration").getBoundingClientRect();
                     const groupButton = doc.querySelector("#cluster-button").getBoundingClientRect();
                     const durationLabel = doc.querySelector('label[for="cluster-duration"]').getBoundingClientRect();
