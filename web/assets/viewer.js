@@ -245,6 +245,19 @@
         cell.append(track);
     }
 
+    function appendDifferenceBar(cell, difference, scale) {
+        const track = document.createElement("span");
+        track.className = "difference-track";
+        track.setAttribute("aria-hidden", "true");
+        if (difference !== 0) {
+            const fill = document.createElement("span");
+            fill.className = `difference-fill ${difference > 0 ? "difference-positive" : "difference-negative"}`;
+            fill.style.width = `${Math.min(1, Math.abs(difference) / scale) * 50}%`;
+            track.append(fill);
+        }
+        cell.append(track);
+    }
+
     function renderFeatures(body, results) {
         const values = results.map(result => derivedFeatures(result.shares));
         body.replaceChildren();
@@ -269,8 +282,10 @@
             });
             if (values.length === 2) {
                 const other = values[1][index][1];
+                const difference = value === null || other === null ? null : other - value;
                 const change = document.createElement("td");
-                change.textContent = formatFeature(value === null || other === null ? null : other - value, true, lowDenominator || values[1][index][2]);
+                change.textContent = formatFeature(difference, true, lowDenominator || values[1][index][2]);
+                if (comparable && Number.isFinite(difference)) appendDifferenceBar(change, difference, maximum);
                 row.append(change);
             }
             body.append(row);
@@ -928,6 +943,7 @@
                 const difference = results[1].rounded[index] - results[0].rounded[index];
                 const change = document.createElement("td");
                 change.textContent = `${difference > 0 ? "+" : ""}${(difference / 10).toFixed(1)} pp`;
+                appendDifferenceBar(change, difference / 10, 100);
                 row.append(label, first, second, change);
                 compareBands.append(row);
             });
@@ -1015,13 +1031,18 @@
                 label.scope = "row";
                 label.textContent = name;
                 row.append(label);
-                sums.forEach((sum, group) => {
+                const percentages = sums.map((sum, group) => (100 * sum[band] / counts[group]).toFixed(1));
+                percentages.forEach((percentage, group) => {
                     const cell = document.createElement("td");
-                    const percentage = (100 * sum[band] / counts[group]).toFixed(1);
                     cell.textContent = `${percentage}%`;
                     appendVisualBar(cell, Number(percentage) / 100, group === 0 ? "group-one" : "group-two");
                     row.append(cell);
                 });
+                const difference = Math.round(Number(percentages[1]) * 10) - Math.round(Number(percentages[0]) * 10);
+                const change = document.createElement("td");
+                change.textContent = `${difference > 0 ? "+" : ""}${(difference / 10).toFixed(1)} pp`;
+                appendDifferenceBar(change, difference / 10, 100);
+                row.append(change);
                 clusterBands.append(row);
             });
             const smallShares = shares.flat().filter(share => share < 0.000001).length;

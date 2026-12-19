@@ -309,6 +309,8 @@
                         Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - 100) < 0.01)) &&
                     trackWidth > 0 && tracks.every(track => Math.abs(track.getBoundingClientRect().width - trackWidth) < 0.01),
                     "Band bars use percent scale and equal feature values use equal per-row scales");
+                check(mixedBands.every(row => row.cells[3].querySelector(".difference-track") &&
+                    !row.cells[3].querySelector(".difference-fill")), "Zero band differences show a neutral center");
                 selectChannel();
                 check(doc.querySelector("#analysis-output").hidden && doc.querySelector("#compare-output").hidden && !confirm.checked, "Changing channels clears results and confirmation");
                 const comparedSignal = ["Fp1"];
@@ -327,11 +329,23 @@
                 const beta = comparedBands.find(row => row[0] === "Beta");
                 check(comparedBands.length === 5 && parseFloat(alpha[1]) > 99 && parseFloat(alpha[2]) < 1 && parseFloat(alpha[3]) < -99 &&
                     parseFloat(beta[1]) < 1 && parseFloat(beta[2]) > 99 && parseFloat(beta[3]) > 99, "Comparison detects the known alpha-to-beta change in percentage points");
+                const bandRows = [...doc.querySelectorAll("#compare-bands tr")];
+                check(bandRows.every(row => {
+                    const difference = parseFloat(row.cells[3].textContent);
+                    const fill = row.cells[3].querySelector(".difference-fill");
+                    return difference === 0 ? !fill : fill &&
+                        fill.classList.contains(difference > 0 ? "difference-positive" : "difference-negative") &&
+                        Math.abs(parseFloat(fill.style.width) - Math.abs(difference) / 2) < 0.001;
+                }) && bandRows.some(row => row.cells[3].querySelector(".difference-positive")) &&
+                    bandRows.some(row => row.cells[3].querySelector(".difference-negative")), "Band difference bars show signed changes on the common scale");
                 const engagement = doc.querySelector("#compare-features tr");
                 check(engagement.cells[2].textContent.includes("low denominator") && engagement.cells[3].textContent.includes("low denominator"), "Comparison flags ratios and changes with low denominators");
                 check(parseFloat(engagement.cells[1].querySelector(".visual-fill").style.width) < 1 &&
                     parseFloat(engagement.cells[2].querySelector(".visual-fill").style.width) === 100,
                     "Feature bars compare unequal values within their row");
+                check(engagement.cells[3].querySelector(".difference-positive") &&
+                    parseFloat(engagement.cells[3].querySelector(".difference-fill").style.width) > 49,
+                    "Feature difference uses direction and the per-row scale");
                 check(doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s") && doc.querySelector("#compare-summary").textContent.includes("B: 6–10 s"), "Comparison reports actual Welch coverage");
                 setIntervals(["0.001", "4.005", "6", "10"]);
                 check((await compare()) === "Comparison complete." && doc.querySelector("#compare-summary").textContent.includes("A: 0–4 s"), "Comparison rounds requested times to samples");
@@ -415,6 +429,11 @@
                 await open("grouped.csv", grouped);
                 selectChannel();
                 confirm.click();
+                setIntervals(["0", "8", "8", "16"]);
+                check((await compare()) === "Comparison complete." &&
+                    [...doc.querySelectorAll("#compare-features tr")].every(row =>
+                        row.cells[3].querySelector(".difference-track") && !row.cells[3].querySelector(".difference-fill")),
+                    "Identical feature values show neutral zero differences");
                 check((await cluster()) === "Grouping complete.", "CLR clustering completes");
                 const groups = [...doc.querySelectorAll("#cluster-intervals tr")].map(row => row.cells[2].textContent);
                 check(groups.length === 4 && groups[0] === groups[1] && groups[2] === groups[3] && groups[0] !== groups[2], "Clustering separates known spectral patterns");
@@ -427,6 +446,15 @@
                 check(groupBands.every(row => [1, 2].every(index =>
                     Math.abs(parseFloat(row.cells[index].querySelector(".visual-fill").style.width) - parseFloat(row.cells[index].textContent)) < 0.001)),
                     "Group band bars match displayed percentages");
+                check(groupBands.every(row => {
+                    const difference = Math.round((parseFloat(row.cells[2].textContent) - parseFloat(row.cells[1].textContent)) * 10) / 10;
+                    const fill = row.cells[3].querySelector(".difference-fill");
+                    return Math.abs(parseFloat(row.cells[3].textContent) - difference) < 0.001 &&
+                        (difference === 0 ? !fill : fill &&
+                            fill.classList.contains(difference > 0 ? "difference-positive" : "difference-negative") &&
+                            Math.abs(parseFloat(fill.style.width) - Math.abs(difference) / 2) < 0.001);
+                }) && groupBands.some(row => row.cells[3].querySelector(".difference-positive")) &&
+                    groupBands.some(row => row.cells[3].querySelector(".difference-negative")), "Group difference bars match displayed percentages and signs");
                 const alphaGroups = [...groupBands[2].cells].slice(1).map(cell => parseFloat(cell.textContent));
                 const betaGroups = [...groupBands[3].cells].slice(1).map(cell => parseFloat(cell.textContent));
                 const firstGroup = Number(groups[0].slice(-1)) - 1;

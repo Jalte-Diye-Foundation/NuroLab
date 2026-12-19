@@ -61,7 +61,11 @@ attention, drowsiness, emotion or a diagnosis.
 The whole-recording entropy bar spans zero to ln(5) nats. Comparison band bars
 share a 0–100% scale; feature bars are scaled separately to the larger A or B
 value in each row and omitted when either value is unavailable. Feature bars
-cannot be compared across rows.
+cannot be compared across rows. Difference bars are centered at zero: red
+extends right for a positive change and blue extends left for a negative change.
+Band differences use a −100 to +100 percentage-point scale; feature differences
+use the larger A or B value in that row as their scale. Color indicates
+direction, not quality or clinical significance.
 Eye, muscle, movement and electrode artifacts can affect the measurements.
 For background, see the [NASA engagement-index study](https://ntrs.nasa.gov/citations/19970003078)
 and this [review of EEG features for drowsiness research](https://pmc.ncbi.nlm.nih.gov/articles/PMC8198610/).
@@ -99,7 +103,9 @@ training labels. Group averages are arithmetic means of the original shares.
 Grouping forces a split even if it is not meaningful; labels are arbitrary and
 cannot identify experimental conditions or health states. Artifacts can drive
 the results. The group timeline displays equal-width interval assignments in
-recording order, and group band bars use a 0–100% scale. Identical compositions,
+recording order, and group band bars use a 0–100% scale. Group 2 minus group 1
+is calculated from the displayed rounded percentages and uses the same
+zero-centered, ±100 percentage-point difference scale. Identical compositions,
 empty clusters, and failure to converge are reported as errors. This is
 exploratory, not a validated classifier.
 

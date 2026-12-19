@@ -155,6 +155,11 @@ h2 { margin-bottom: 0; color: #183750; font-size: 30px; font-weight: 600; }
 .group-one { background: #7654ad; }
 .group-two { background: #14856f; }
 .entropy-fill { background: #7654ad; }
+.difference-track { position: relative; display: block; width: 80px; height: 9px; margin-top: 5px; border-radius: 4px; background: #e5ebf0; }
+.difference-track::after { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #536776; content: ""; }
+.difference-fill { position: absolute; top: 1px; bottom: 1px; }
+.difference-positive { left: 50%; background: #c43824; }
+.difference-negative { right: 50%; background: #2165ad; }
 .group-timeline { max-width: 500px; margin: 20px 0; font-size: 12px; }
 .group-timeline figcaption { font-weight: 700; }
 .group-timeline-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0; }
